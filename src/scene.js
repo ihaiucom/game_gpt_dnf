@@ -2,11 +2,13 @@ import * as T from 'three/webgpu';
 import { createActor, animate } from './actors.js';
 import { clamp } from './combat.js';
 import { Kinetics } from './kinetics.js';
+import { Spellcraft } from './spells.js';
+import { Arena } from './arena.js';
 import { silhouette } from './regalia.js';
+import { groundMaps, locator, warning } from './ground.js';
+import { scenery, projectStage, valley } from './depth.js';
 
-const disk = new T.CircleGeometry(1, 80),
-  quad = new T.PlaneGeometry(2, 2),
-  rim = new T.RingGeometry(0.967, 1, 80);
+const quad = new T.PlaneGeometry(2, 2);
 const ink = new T.Color();
 function softMap() {
   const can = document.createElement('canvas');
@@ -46,10 +48,11 @@ export class World {
   constructor(canvas) {
     this.scene = new T.Scene();
     this.kinetics = new Kinetics(this.scene);
+    this.spells = new Spellcraft(this.scene);
     this.canvas = canvas;
     this.models = new Map();
     this.areas = new Map();
-    this.cam = new T.PerspectiveCamera(19.8, 16 / 9, 0.1, 100);
+    this.cam = new T.PerspectiveCamera(19.8, 16 / 9, 0.1, 160);
     this.tmp = new T.Vector3();
     this.soft = softMap();
     this.haze = new T.HemisphereLight(0xfff8ee, 0x7983b9, 1.76);
@@ -77,8 +80,11 @@ export class World {
     this.flare = new T.PointLight(0x57caff, 0, 6);
     this.scene.add(this.haze, this.light, this.back, this.flare);
     this.scene.background = new T.Color(0x14151a);
-    this.surfaces = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ side: T.DoubleSide }));
-    this.scene.add(this.surfaces);
+    const layers = scenery(this.scene);
+    this.surfaces = layers.floor;
+    this.horizon = layers.horizon;
+    this.flock = valley(this.scene);
+    this.mapsFX = groundMaps();
     this.jolt = 0;
     this.zoom = 0;
     this.focus = 0;
@@ -113,6 +119,11 @@ export class World {
   }
   stage(n) {
     this.n = n;
+    this.arena?.dispose();
+    this.arena = new Arena(this.scene, n, this.soft);
+    this.depthFocus = 0;
+    this.horizon.material.map = this.maps[n];
+    this.horizon.material.needsUpdate = true;
     this.surfaces.material.map = this.maps[n];
     this.surfaces.material.needsUpdate = true;
     this.light.color.set([0xffe6cc, 0xd4edff, 0xffdfd6][n]);
@@ -121,13 +132,16 @@ export class World {
     this.focus = this.jolt = this.zoom = this.flare.intensity = 0;
     this.framing = 1.087;
     this.beatAge = 10;
+    this.landing = 0;
     this.kick = 0;
     this.axis = 1;
     this.pitch = 0;
     this.surfaces.material.color.setScalar([0.81, 0.83, 0.79][n]);
+    this.horizon.material.color.copy(this.surfaces.material.color).multiplyScalar(0.92);
   }
   clear() {
     this.kinetics.clear();
+    this.spells.clear();
     for (const m of this.models.values()) m.dispose();
     for (const g of this.areas.values()) this.removeGround(g);
     for (const echo of this.echoes) echo.root.visible = false;
@@ -141,17 +155,19 @@ export class World {
   }
   afterimages(h, model, t) {
     const n = h.act?.name;
-    if ((n === 'dash' || n === 'pierce') && t >= this.nextEcho) {
+    const sprint = !n && (h.burst > 0.04 || (h.leap && h.vy > 6)) && Math.hypot(h.travelX, h.travelZ) > 6;
+    if ((sprint || n === 'dash' || n === 'return' || n === 'pierce') && t >= this.nextEcho) {
       const id = this.echoIndex++ % 4;
       let echo = this.echoes[id];
       if (!echo) {
         echo = this.echoes[id] = createActor('hero', true);
         this.scene.add(echo.root);
       }
-      echo.mat.color.set(n === 'dash' ? 0x25bcff : 0xffa528);
+      echo.mat.color.set(n !== 'pierce' ? 0x25bcff : 0xffa528);
       echo.root.visible = true;
       echo.born = t;
-      this.nextEcho = t + 0.044;
+      echo.alpha = sprint ? 0.086 : 0.19;
+      this.nextEcho = t + (sprint ? 0.071 : 0.044);
       echo.root.position.copy(model.root.position);
       echo.root.scale.copy(model.root.scale);
       echo.root.quaternion.copy(model.root.quaternion);
@@ -164,7 +180,7 @@ export class World {
       if (!echo.root.visible) continue;
       const life = 1 - (t - echo.born) / 0.19;
       echo.root.visible = life > 0;
-      echo.mat.opacity = 0.19 * clamp(life) ** 1.5;
+      echo.mat.opacity = echo.alpha * clamp(life) ** 1.5;
     }
   }
   camera(cx = 0, raise = 0, zoom = 1) {
@@ -185,33 +201,7 @@ export class World {
     this.cam.aspect = w / h;
     this.dist = 29.7 * Math.max(1, 1.77 / this.cam.aspect);
     this.camera(0, 0, 1 / 1.09);
-    // Reproject the painting through a reference camera onto a floor grid and rear wall.
-    // The joint between the two planes stays behind the furthest playable position.
-    const pos = [],
-      uv = [],
-      idx = [],
-      cam = this.cam,
-      origin = cam.position;
-    const ray = (u, v) => new T.Vector3(u * 2 - 1, 1 - v * 2, 0.5).unproject(cam).sub(origin).normalize();
-    const edge = ray(0.5, 0.37),
-      wall = origin.z - (origin.y * edge.z) / edge.y;
-    const rows = [0, 0.37, ...Array.from({ length: 36 }, (_, i) => 0.37 + (0.63 * (i + 1)) / 36)];
-    rows.forEach((v, j) => {
-      for (const u of [0, 1]) {
-        const r = ray(u, v);
-        const p = r.multiplyScalar(j === 0 ? (wall - origin.z) / r.z : -origin.y / r.y).add(origin);
-        pos.push(p.x, p.y - 0.018, p.z);
-        uv.push(u, 1 - v);
-      }
-      const k = j * 2;
-      if (j) idx.push(k - 2, k, k - 1, k - 1, k, k + 1);
-    });
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    this.surfaces.geometry.dispose();
-    this.surfaces.geometry = geo;
+    projectStage(this.cam, this.dist, this.surfaces, this.horizon);
     this.camera();
   }
   screen(x, y, z) {
@@ -224,13 +214,7 @@ export class World {
     const shadow = flat(g, quad, 0x090312, 0.94, 0.004, this.soft);
     scale(shadow, 0.91, 0.56);
     m.mesh.castShadow = true;
-    if (a.kind === 'hero' || a.elite) {
-      const col = a.elite ? 0xff622f : 0x46dfff;
-      scale(flat(g, rim, 0x041329, 0.77, 0.013), 0.82);
-      scale(flat(g, rim, col, 1, 0.014), 0.792);
-      scale(flat(g, rim, col, 0.48, 0.015, null, true), 0.704);
-      scale(flat(g, quad, col, 0.43, 0.016, this.soft, true), 1.12);
-    }
+    if (a.kind === 'hero' || a.elite) m.locate = locator(g, this.mapsFX, a.elite);
     this.scene.add(g, m.root);
     if (a.kind === 'hero') m.outline = silhouette(m.mesh);
     const dispose = m.dispose.bind(m);
@@ -244,20 +228,29 @@ export class World {
     return m;
   }
   telegraph(b) {
-    const g = new T.Group();
-    g.position.set(b.x, 0, b.z);
-    g.scale.set(b.rx, 1, b.rz);
-    flat(g, disk, 0xa00010, 0.32, 0.018);
-    flat(g, rim, 0x560012, 0.94, 0.02);
-    scale(flat(g, rim, 0xffb378, 0.97, 0.022), 0.978);
-    g.progress = flat(g, disk, 0xff2630, 0.34, 0.024);
-    g.ring = flat(g, rim, 0xff6922, 1, 0.026, null, true);
+    const g = warning(this.mapsFX, b);
     this.areas.set(b, g);
     this.scene.add(g);
     return g;
   }
   event(type, p) {
     this.kinetics.event(type, p);
+    this.arena?.event(type, p);
+    this.spells?.event(type, p);
+    if (type === 'rage') {
+      this.jolt = 0.166;
+      this.zoom = 0.12;
+    }
+    if (type === 'impact' && p.pattern === 'crash') {
+      this.jolt = 0.163;
+      this.pitch = 0.95;
+      this.kick = 0.23;
+      this.beatAge = 0;
+    }
+    if (type === 'land' && p.impact > 0.67) {
+      this.jolt = Math.max(this.jolt, 0.034 * p.impact);
+      this.landing = p.impact;
+    }
     if (type === 'stage') this.stage(p.n);
     if (type === 'ultimate') this.zoom = 0.117;
     if (type === 'hurt') this.jolt = 0.122;
@@ -279,22 +272,25 @@ export class World {
     const t = this.time,
       h = game.hero;
     this.jolt *= Math.exp(-dt * 16);
+    this.landing *= Math.exp(-dt * 22);
     this.zoom *= Math.exp(-dt * 4.5);
     this.flare.intensity *= Math.exp(-dt * 19);
-    this.focus += (h.x * 0.151 - this.focus) * (1 - Math.exp(-dt * 6));
+    const targetX = clamp(h.x * 0.285 + h.face * 0.18 + h.travelX * 0.041, -1.55, 1.55);
+    this.depthFocus += (-h.z * 0.092 + h.y * 0.203 - this.depthFocus) * (1 - Math.exp(-dt * 4.2));
+    this.focus += (targetX - this.focus) * (1 - Math.exp(-dt * 6));
     const shake = this.shake * this.jolt;
     const kick = this.shake * this.kick * Math.exp(-this.beatAge * 14) * Math.cos(this.beatAge * 44);
     this.beatAge += dt;
     // Pull back near edges, leaving room for off-axis enemies during the punch-in.
-    let framing = 1.122;
+    let framing = 1.152 - 0.034 * clamp((Math.hypot(h.travelX, h.travelZ) - 5) / 4);
     for (const a of [h, ...game.foes]) {
       const edge = Math.abs(a.x - this.focus) + a.scale * 0.59;
       framing = Math.min(framing, (9.14 - a.z * 0.267) / edge);
     }
-    this.framing += (clamp(framing, 1.035, 1.122) - this.framing) * (1 - Math.exp(-dt * 5.4));
+    this.framing += (clamp(framing, 1.042, 1.152) - this.framing) * (1 - Math.exp(-dt * 5.4));
     this.camera(
       this.focus + sinWave(t * 171) * shake + kick * this.axis * 0.77,
-      sinWave(t * 211 + 1) * shake * 0.58 - kick * this.pitch,
+      this.depthFocus + sinWave(t * 211 + 1) * shake * 0.58 - kick * this.pitch - this.shake * 0.093 * this.landing,
       this.framing + this.zoom * this.shake,
     );
     // Project chest and head extents. An oversized shoulder can cover the player
@@ -303,7 +299,7 @@ export class World {
     const perMeter = Math.min(this.h / 9.5, this.w / 16.75);
     this.overlap = game.foes.some((e) => {
       if (e.dead || e.z < h.z - 0.69 * e.scale) return false;
-      const [x, y] = this.screen(e.x, e.y + e.scale * 1.18, e.z);
+      const [x, y] = this.screen(e.x, e.y + e.arc + e.scale * (e.kind === 'rogue' ? 0.81 : 1.18), e.z);
       return (
         Math.abs(x - hx) < perMeter * (0.41 + e.scale * 0.66) &&
         Math.abs(y - hy) < perMeter * (0.76 + e.scale * 0.8)
@@ -316,14 +312,16 @@ export class World {
       }
     for (const a of [h, ...game.foes]) {
       const m = this.models.get(a) || this.actor(a);
+      m.front = a === h && this.overlap;
       animate(m, a, game.motionTime);
+      m.locate?.(a, game.motionTime);
       if (a === h) {
-        this.afterimages(h, m, t);
+        this.afterimages(h, m, game.motionTime);
         m.outline.show(this.overlap);
       }
       m.g.position.set(a.x, 0, a.z);
       m.g.scale.setScalar(a.scale);
-      m.shadow.material.opacity = 0.92 / (1 + a.y * 0.65);
+      m.shadow.material.opacity = 0.92 / (1 + (a.y + a.arc + (a.kind === 'mage' ? 0.28 : 0)) * 0.65);
       m.g.visible = a.dead < 0.31;
     }
     for (const [b, g] of this.areas)
@@ -334,11 +332,21 @@ export class World {
     for (const b of game.areas) {
       const g = this.areas.get(b) || this.telegraph(b),
         q = clamp(1 - b.left / b.total);
-      scale(g.progress, q);
-      scale(g.ring, q);
-      g.progress.material.opacity = 0.25 + 0.19 * q + 0.08 * Math.sin(t * 28);
+      g.update(q);
     }
+    this.arena.draw(game, dt);
+    if (this.n === 2) {
+      this.surfaces.material.color.setRGB(
+        0.79 + 0.17 * this.arena.rage,
+        0.79 - 0.41 * this.arena.rage,
+        0.79 - 0.28 * this.arena.rage,
+      );
+      this.horizon.material.color.copy(this.surfaces.material.color).multiplyScalar(0.92);
+      this.back.intensity = 3.2 + this.arena.rage * 2.17 + 0.35 * Math.sin(t * 8);
+    } else this.back.intensity = 3.2;
+    this.spells.draw(game, dt);
     this.kinetics.draw(dt);
+    this.flock(this.n, t, this.dist);
     this.gpu.render(this.scene, this.cam);
   }
 }

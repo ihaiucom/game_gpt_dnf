@@ -322,6 +322,7 @@ h1 {
   font-size: 3.12cqh;
   line-height: 1;
 }
+#homeTools #models,
 #homeTools #controls {
   border-radius: 5cqh;
   padding: 0 2.1cqh;
@@ -923,4 +924,88 @@ h2 {
   #quest {
     font-size: 2.37cqh;
   }
+}
+.skill.recall {
+  box-shadow:
+    0 0 1.5cqh #52eaff,
+    inset 0 0 1cqh #15cfff;
+  border-color: #c0ffff;
+}
+.skill.recall .cd {
+  color: white;
+  text-shadow:
+    0 0 0.4cqh #001331,
+    0 0 0.75cqh #001331;
+  background: conic-gradient(#009ed777 var(--mark), #260d399c 0);
+}
+.exhibit #hud,
+.exhibit #fx,
+.exhibit .shade {
+  display: none;
+}
+#gallery {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #030911a1, transparent 35%), linear-gradient(0deg, #010715c7, transparent 16%);
+  cursor: grab;
+}
+#gallery:active {
+  cursor: grabbing;
+}
+#gallery aside {
+  position: absolute;
+  top: 12%;
+  left: 6%;
+  text-shadow: 0 2px 4px #0c1119;
+}
+#gallery small {
+  font: 500 1.7cqh Georgia;
+  letter-spacing: 0.43em;
+  color: var(--gold);
+}
+#gallery h2 {
+  font:
+    700 5.4cqh KaiTi,
+    serif;
+  margin: 1.3cqh 0 6cqh;
+  color: var(--cream);
+}
+#gallery button {
+  font: 600 2.24cqh system-ui;
+  color: #c3ccdf;
+  letter-spacing: 0.09em;
+  padding: 1.4cqh 2.7cqh;
+}
+#gallery nav button {
+  display: block;
+  width: 25cqh;
+  text-align: left;
+  margin-bottom: 1.6cqh;
+  border-left: 2px solid #66799164;
+}
+#gallery button[aria-pressed='true'] {
+  color: #ffdfaa;
+  border-color: #fabe62;
+  background: linear-gradient(90deg, #c2914d47, transparent);
+}
+#gallery footer {
+  white-space: nowrap;
+  position: absolute;
+  left: 57.5%;
+  transform: translateX(-50%);
+  bottom: 3.4%;
+  text-align: center;
+  color: #9eadc7;
+  font-size: 1.87cqh;
+}
+#gallery footer button,
+#leave {
+  background: #0c1928d9;
+  border: 1px solid #92b0d954;
+  margin: 0.83cqh 0.55cqh 0;
+}
+#leave {
+  position: absolute;
+  right: 4cqh;
+  top: 3cqh;
 }

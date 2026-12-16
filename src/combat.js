@@ -7,7 +7,7 @@ export const skills = [
   ['jump', '跃起', 'K', 0, '跃过地面冲击，空中可接坠击'],
   ['dash', '瞬步', '空格', 1.12, '无敌穿行，可取消硬直与收招'],
   ['rise', '挑月', 'L', 3.2, '上挑浮空，接普攻追击'],
-  ['pierce', '流星', 'U', 4.6, '向前贯穿，途中无敌'],
+  ['pierce', '流星', 'U', 4.6, '贯穿后亮起「回」时再按，沿直线折返斩'],
   ['spin', '星涡', 'I', 7, '多段旋斩，把周围敌人吸近'],
   ['quake', '焚地', 'O', 8.5, '跃起砸地，击破强敌韧性'],
   ['ult', '日蚀', 'F', 0, '剑意满时释放，全场终结技'],
@@ -22,6 +22,7 @@ const moves = {
   air: [0.35, [0.11], 96, 2.45, 1.36, 0.4, 0.84, 1],
   rise: [0.53, [0.16], 158, 2.36, 1.55, 0.72, 0.8, 8.3],
   pierce: [0.5, [0.12, 0.23, 0.34], 103, 1.85, 1.36, 0.52, 5.65, 1.2],
+  return: [0.41, [0.182], 197, 1.28, 1.28, 0.81, 0, 4.7],
   spin: [1.02, [0.13, 0.27, 0.41, 0.55, 0.69, 0.87], 65, 3.75, 3.2, 0.32, 0.6, 0],
   quake: [0.87, [0.47, 0.59], 210, 3.53, 2.92, 0.94, 1.42, 5.4],
   ult: [1.92, [0.39, 0.52, 0.65, 0.78, 0.91, 1.04, 1.17, 1.48], 95, 19, 14, 0.47, 0, 0],
@@ -37,7 +38,7 @@ export const traits = [
 ];
 const stats = {
   guard: ['烬卫', 440, 2.1, 1, 72],
-  rogue: ['暗刃', 350, 3.5, 0.93, 57],
+  rogue: ['夜魇獒', 350, 3.85, 1.02, 57],
   mage: ['祭司', 365, 1.66, 1.02, 84],
   knight: ['日轮统领', 1670, 2.08, 1.34, 112],
   boss: ['蚀日王 · 阿斯铎', 10600, 2.55, 1.77, 166],
@@ -66,6 +67,7 @@ const pauses = {
   rise: 0.093,
   air: 0.065,
   pierce: 0.032,
+  return: 0.098,
   spin: 0.028,
   quake: 0.1,
   ult: 0.027,
@@ -111,29 +113,131 @@ function base(kind, x, z) {
     inv: 0,
     stun: 0,
     knock: 0,
+    arc: 0,
+    land: 0,
+    impact: 0,
+    travelX: 0,
+    travelZ: 0,
+    sprinting: false,
+    burst: 0,
+    coil: 0,
+    leap: false,
     dead: 0,
     run: 0,
     step: 0,
+    gait: 0,
+    gaitSpeed: 0,
+    heading: 0,
+    reverse: 1,
     act: null,
   };
 }
+// Voluntary motion stays separate from knockback and from fixed-distance skills.
+export const coilTime = 0.05;
+const takeoffSpeed = 10.9;
+function launch(h, x, z, run) {
+  h.leap = true;
+  h.land = 0;
+  h.vy = takeoffSpeed;
+  const speed = run ? 9.54 : 6.32;
+  // A short tap survives the anticipation pose. Direction changes in the air
+  // then need time to overcome the inherited momentum.
+  if (x || z) {
+    h.travelX = 0.27 * h.travelX + 0.73 * x * speed;
+    h.travelZ = 0.27 * h.travelZ + 0.73 * z * speed * 0.92;
+  } else {
+    h.travelX *= 1.09;
+    h.travelZ *= 1.09;
+  }
+}
+function locomotion(h, x, z, run, dt) {
+  const stick = hypot(x, z);
+  const sprint = run && stick > 0.25;
+  if (sprint && !h.sprinting && !h.y) h.burst = 0.19;
+  h.sprinting = sprint;
+  h.burst = sprint ? Math.max(0, h.burst - dt) : 0;
+  const speed = sprint ? 8.4 + 1.5 * (h.burst / 0.19) ** 2 : 5.35;
+  const braking = h.travelX * x + h.travelZ * z < 0;
+  const rate = h.y
+    ? stick
+      ? braking
+        ? 6.6
+        : 4.5
+      : 1.63
+    : h.coil
+      ? 16
+      : braking
+        ? 44
+        : stick
+          ? 32
+          : h.land
+            ? 19
+            : 35;
+  const k = 1 - Math.exp(-rate * dt);
+  h.travelX += (x * speed - h.travelX) * k;
+  h.travelZ += (z * speed * 0.92 - h.travelZ) * k;
+  if (!stick && hypot(h.travelX, h.travelZ) < 0.045) h.travelX = h.travelZ = 0;
+  if (Math.abs(x) > 0.05 && h.travelX * x > 0) h.face = Math.sign(x);
+  h.x += dt * h.travelX;
+  h.z += dt * h.travelZ;
+  h.run = stick * (sprint ? 1.35 : 1);
+}
 function tickActor(a, dt) {
-  for (const k of ['flash', 'inv', 'stun', 'knock', 'recoil']) a[k] = Math.max(0, a[k] - dt);
+  for (const k of ['flash', 'inv', 'stun', 'knock', 'recoil', 'land']) a[k] = Math.max(0, a[k] - dt);
   a.x += a.vx * dt;
   a.z += a.vz * dt;
   a.vx *= Math.exp(-9 * dt);
   a.vz *= Math.exp(-9 * dt);
   if (a.y > 0 || a.vy > 0) {
-    a.vy -= 20 * dt;
+    a.vy -= (a.leap ? (a.vy > 0 ? 33.5 : 51) : 20) * dt;
     a.y += a.vy * dt;
     if (a.y <= 0) {
       a.y = 0;
+      a.impact = clamp(-a.vy / 13);
+      a.leap = false;
       a.vy = 0;
+      a.land = 0.19;
       if (a.kind !== 'hero' && !a.dead) a.knock = 0.27;
     }
   }
-  a.step += dt * (3 + 11 * a.run);
+  a.lastX = a.x;
+  a.lastZ = a.z;
   a.run = 0;
+}
+// A complete cycle travels two strides. Hit stop freezes this clock too.
+export function strideLength(a) {
+  const speed = a.gaitSpeed;
+  if (a.kind === 'rogue') return 1.18;
+  return 0.61 + clamp(speed / 5.35) * 0.55 + clamp((speed - 5.35) / 3.05) * 0.25;
+}
+export function updateGait(a, dt, emit, stage) {
+  const dx = a.x - a.lastX,
+    dz = a.z - a.lastZ;
+  const distance = hypot(dx, dz) / a.scale;
+  const moving = a.run > 0.025 && !a.y && !a.act && !a.stun && !a.dead && !a.knock && distance > 0.0001;
+  const rate = 1 - Math.exp(-dt * (a.act ? 33 : moving ? 19 : 14));
+  a.gait += ((moving ? 1 : 0) - a.gait) * rate;
+  if (moving) {
+    a.gaitSpeed += (distance / dt - a.gaitSpeed) * (1 - Math.exp(-dt * 22));
+    a.reverse = dx * a.face < -0.0001 ? -1 : 1;
+    const heading = Math.atan2(dz * a.reverse, Math.abs(dx));
+    a.heading += (heading - a.heading) * rate;
+    const prev = Math.floor(a.step / Math.PI);
+    a.step += (distance * Math.PI) / strideLength(a);
+    if (Math.floor(a.step / Math.PI) !== prev && a.kind !== 'mage')
+      emit('foot', {
+        x: a.x,
+        z: a.z,
+        stage,
+        kind: a.kind,
+        side: prev % 2 ? 1 : -1,
+        scale: a.scale,
+        speed: a.gaitSpeed,
+      });
+  } else {
+    a.heading *= 1 - rate;
+    if (a.gait < 0.04) a.gaitSpeed = 0;
+  }
 }
 export class Battle {
   constructor({ mode = 1, training = false, emit = () => {}, rng = Math.random, arena = 0 } = {}) {
@@ -187,6 +291,7 @@ export class Battle {
     this.stop = 0;
     this.slow = 0;
     Object.assign(this.hero, base('hero', -3.4, 0), { cd: {}, chain: 0, chainT: 0, air: false });
+    this.hero.anchor = null;
     this.spawn();
     this.emit('stage', { n: this.stage, training: this.training });
   }
@@ -252,6 +357,10 @@ export class Battle {
       this.emit('heal', { x: h.x, y: h.y, z: h.z, gain });
       return;
     }
+    if (key === 'pierce' && h.anchor) {
+      this.buffer = { key: 'return', life: 0.36 };
+      return;
+    }
     if (!skills.some((s) => s[0] === key) || h.cd[key] > 0) return;
     if (key === 'ult' && h.energy < 100) {
       this.emit('hint', '剑意未满 · 命中蓄力');
@@ -263,6 +372,8 @@ export class Battle {
     const h = this.hero,
       old = h.act,
       evade = action === 'dash';
+    const returning = action === 'return';
+    if (returning && !h.anchor) return false;
     if (h.cd[action] > 0 || old?.name === 'ult' || old?.name === 'dash') return false;
     if (!evade) {
       if (h.stun > 0) return false;
@@ -271,24 +382,30 @@ export class Battle {
         if (old.t < old.dur * (cut && action !== 'attack' ? 0.48 : 0.79)) return false;
       }
     }
-    if (action === 'jump' && h.y > 0.01) return false;
+    if (h.coil && !evade) return false;
+    if (action === 'jump' && h.y > 0) return false;
+    if (action === 'attack' && h.y > 0 && h.y <= 0.12 && h.vy > 0) return false;
     if (action === 'attack' && h.y > 0.12 && h.air) return false;
     const target = this.foes.filter((e) => !e.dead).sort((a, b) => this.dist(a) - this.dist(b))[0];
     if (Math.abs(mx) > 0.22) h.face = Math.sign(mx);
-    else if (target && !evade && Math.abs(target.x - h.x) > 0.07) h.face = Math.sign(target.x - h.x);
+    else if (target && !evade && action !== 'jump' && Math.abs(target.x - h.x) > 0.07)
+      h.face = Math.sign(target.x - h.x);
     if (action === 'jump') {
       h.act = null;
-      h.vy = 8.1;
+      h.coil = coilTime;
+      h.land = 0;
       h.air = false;
-      this.emit('jump', h);
       return true;
     }
+    h.coil = h.burst = 0;
+    h.sprinting = false;
+    if (action !== 'attack' || !h.y) h.travelX = h.travelZ = 0;
     let name = action;
     if (action === 'attack') {
       if (h.y > 0.12) {
         name = 'air';
         h.air = true;
-        h.vy = 1.2;
+        h.vy = Math.min(h.vy, 1.2);
       } else {
         h.chain = h.chainT > 0 ? (h.chain % 4) + 1 : 1;
         h.chainT = 0.82;
@@ -299,15 +416,26 @@ export class Battle {
       h.chainT = 0;
     }
     const [dur, times, power, range, depth, force, travel, lift] = moves[name];
-    const cd = skills.find((s) => s[0] === action)[3];
-    h.cd[action] = cd * (this.training ? 0.28 : h.haste);
+    if (!returning) {
+      const cd = skills.find((s) => s[0] === action)[3];
+      h.cd[action] = cd * (this.training ? 0.28 : h.haste);
+    }
     if (name === 'ult') {
       h.energy = 0;
       h.inv = dur + 0.22;
       this.emit('ultimate', h);
     }
-    if (name === 'pierce') h.inv = 0.44;
+    if (name === 'pierce') {
+      h.anchor = { x: h.x, z: h.z, left: 1.23 };
+      h.inv = 0.44;
+    }
+    if (returning) {
+      h.inv = 0.29;
+      h.vx = h.vz = 0;
+      if (Math.abs(h.anchor.x - h.x) > 0.01) h.face = Math.sign(h.anchor.x - h.x);
+    }
     if (name === 'quake') {
+      h.leap = false;
       h.vy = 6.35;
       h.inv = 0.54;
     }
@@ -334,8 +462,14 @@ export class Battle {
       dx: dx / length,
       dz: dz / length,
     };
+    if (returning) {
+      const mark = h.anchor;
+      h.anchor = null;
+      Object.assign(h.act, { fromX: h.x, fromZ: h.z, dx: mark.x - h.x, dz: mark.z - h.z, travel: 1 });
+      this.emit('recall', { x: h.x, z: h.z, y: h.y, toX: mark.x, toZ: mark.z, face: h.face });
+    }
     if (evade) this.emit('dash', h);
-    else this.emit('wind', { name, force, wait: times[0] });
+    else this.emit('wind', { name, force, wait: times[0], x: h.x, z: h.z, face: h.face });
     return true;
   }
   dist(e) {
@@ -343,7 +477,24 @@ export class Battle {
   }
   updateHero(dt, { x = 0, z = 0, attack = false, run = false }) {
     const h = this.hero;
+    const len = Math.max(1, hypot(x, z));
+    x /= len;
+    z /= len;
+    const airborne = h.y > 0;
+    if (h.coil > 0) {
+      h.coil = Math.max(0, h.coil - dt);
+      if (h.coil < 1e-6) {
+        h.coil = 0;
+        launch(h, x, z, run);
+        this.emit('jump', h);
+      }
+    }
     tickActor(h, dt);
+    if (airborne && !h.y) this.emit('land', h);
+    if (h.anchor && (h.anchor.left -= dt) <= 0) {
+      h.anchor = null;
+      if (this.buffer?.key === 'return') this.buffer = null;
+    }
     h.chainT -= dt;
     if (!h.y) h.air = false;
     for (const k in h.cd) h.cd[k] = Math.max(0, h.cd[k] - dt);
@@ -351,9 +502,6 @@ export class Battle {
       h.energy = 100;
       h.hp = h.max;
     }
-    const len = Math.max(1, hypot(x, z));
-    x /= len;
-    z /= len;
     if (this.buffer) {
       this.buffer.life -= dt;
       if (this.buffer.life <= 0 || this.startMove(this.buffer.key, x, z)) this.buffer = null;
@@ -366,12 +514,18 @@ export class Battle {
         pierce = a.name === 'pierce';
       const move = (t) => {
         const f = clamp((t / a.dur - (dash ? 0 : 0.1)) / (dash ? 0.93 : 0.6));
-        return 0.5 - 0.5 * Math.cos(f * Math.PI);
+        const q = dash ? 1 - (1 - f) ** 1.85 : f;
+        return 0.5 - 0.5 * Math.cos(q * Math.PI);
       };
       const d = (move(a.t) - move(prev)) * a.travel;
       h.x += d * a.dx;
       h.z += d * a.dz;
-      if (!dash && a.name !== 'ult') h.z += z * dt * (pierce ? 4 : 2);
+      if (a.name === 'air') {
+        const drag = Math.exp(-dt * (h.y ? 6 : 22));
+        h.x += dt * (h.travelX *= drag);
+        h.z += dt * (h.travelZ *= drag);
+      }
+      if (!dash && a.name !== 'ult' && a.name !== 'return') h.z += z * dt * (pierce ? 4 : 2);
       if (a.name === 'quake' && a.t > 0.3) {
         h.y = Math.max(0, h.y - 9.4 * dt);
         h.vy = Math.min(0, h.vy);
@@ -382,13 +536,11 @@ export class Battle {
       }
       if (a.t >= a.dur) h.act = null;
     } else if (!h.stun) {
-      const speed = (run ? 8.4 : 5.35) * (h.y ? 0.88 : 1);
-      if (Math.abs(x) > 0.05) h.face = Math.sign(x);
-      h.x += dt * x * speed;
-      h.z += dt * z * speed * 0.92;
-      h.run = hypot(x, z) * (run ? 1.35 : 1);
+      locomotion(h, x, z, run, dt);
     }
     bounded(h);
+    if (Math.abs(h.x) === 7.35 && h.x * h.travelX > 0) h.travelX = 0;
+    if (Math.abs(h.z) === 3.92 && h.z * h.travelZ > 0) h.travelZ = 0;
   }
   strike(a, i) {
     const h = this.hero,
@@ -407,13 +559,19 @@ export class Battle {
       const dx = (e.x - x) * h.face,
         dz = e.z - h.z,
         margin = e.scale * 0.3;
-      if (
+      if (n === 'return') {
+        // Sweep the whole segment once. The mark may be behind the player
+        // or on another lane after a sidestep.
+        const length2 = a.dx * a.dx + a.dz * a.dz;
+        const u = clamp(((e.x - a.fromX) * a.dx + (e.z - a.fromZ) * a.dz) / (length2 || 1));
+        if (hypot(e.x - a.fromX - u * a.dx, e.z - a.fromZ - u * a.dz) > a.range + margin) continue;
+      } else if (
         all
           ? hypot(dx / a.range, dz / a.depth) > 1 + margin / a.range
           : dx < -(through ? 2.55 : 0.58) - margin || dx > a.range + margin || Math.abs(dz) > a.depth + margin
       )
         continue;
-      if (!all && (e.y - h.y > 2.25 || h.y - e.y > 1.85 * e.scale)) continue;
+      if (!all && (e.y + e.arc - h.y > 2.25 || h.y - e.y > 1.85 * e.scale)) continue;
       const crit = this.rng() < h.crit || fin;
       const counter = e.act?.wind > e.act?.t;
       const dmg = Math.round(
@@ -480,7 +638,7 @@ export class Battle {
         boss: e.boss,
         scale: e.scale,
         x: e.x,
-        y: e.y + e.scale * 1.08,
+        y: e.y + e.arc + e.scale * (e.kind === 'rogue' ? 0.82 : e.kind === 'mage' ? 1.38 : 1.08),
         z: e.z,
         crit,
         dmg,
@@ -502,6 +660,7 @@ export class Battle {
   }
   cancel(e) {
     e.act = null;
+    e.arc = 0;
     e.cd = 0.48;
     this.areas = this.areas.filter((b) => b.owner !== e);
   }
@@ -509,14 +668,16 @@ export class Battle {
     const h = this.hero,
       kind = e.kind;
     const pattern = e.boss
-      ? ['cleave', 'meteor', 'rush', 'nova'][e.seq % 4]
-      : kind === 'mage'
-        ? 'meteor'
-        : e.elite && e.seq % 2
-          ? 'rush'
-          : 'cleave';
+      ? ['crash', 'cleave', 'meteor', 'nova', 'rush'][e.seq % 5]
+      : kind === 'rogue'
+        ? 'pounce'
+        : kind === 'mage'
+          ? 'meteor'
+          : e.elite && e.seq % 2
+            ? 'rush'
+            : 'cleave';
     const wind =
-      { cleave: 0.68, meteor: 1.1, rush: 0.86, nova: 1.22 }[pattern] *
+      { cleave: 0.68, meteor: 1.1, rush: 0.86, nova: 1.22, crash: 1.13, pounce: 0.99 }[pattern] *
       (e.phase === 2 ? 0.78 : 1) *
       (kind === 'rogue' ? 0.73 : 1);
     e.seq++;
@@ -534,7 +695,16 @@ export class Battle {
         pattern,
         damage: e.dmg * (e.phase === 2 ? 1.15 : 1),
       });
-    if (pattern === 'meteor') {
+    if (pattern === 'crash' || pattern === 'pounce') {
+      const endX = clamp(h.x - e.face * (e.boss ? 0.8 : 0.64), -7.3, 7.3);
+      Object.assign(e.act, { fromX: e.x, fromZ: e.z, toX: endX, toZ: h.z });
+      if (e.boss) {
+        area(h.x, h.z, 2.68, 2.16);
+        if (e.phase === 2) {
+          for (const s of [-1, 1]) area(clamp(h.x + s * 3.62, -7.29, 7.29), h.z, 1.47, 1.47, wind + 0.47);
+        }
+      } else area(h.x, h.z, 1.27, 1.02);
+    } else if (pattern === 'meteor') {
       area(h.x, h.z, 1.45, 1.45);
       if (e.boss)
         for (let i = 0; i < (e.phase === 2 ? 6 : 3); i++)
@@ -571,8 +741,12 @@ export class Battle {
     h.reaction = 0.7;
     h.recoilSign = (h.x >= b.owner.x ? -1 : 1) * h.face;
     h.stun = 0.27;
+    h.travelX = h.travelZ = h.coil = h.burst = 0;
+    h.sprinting = false;
     h.vx = (h.x >= b.owner.x ? 1 : -1) * 6;
     h.act = null;
+    h.anchor = null;
+    if (this.buffer?.key === 'return') this.buffer = null;
     h.chainT = 0;
     this.combo = 0;
     this.stop = 0.065;
@@ -614,9 +788,25 @@ export class Battle {
     if (e.act) {
       const a = e.act;
       a.t += dt;
+      if (a.name === 'crash' || a.name === 'pounce') {
+        const start = e.boss ? 0.25 : 0.4;
+        const p = clamp((a.t / a.wind - start) / (1 - start));
+        const u = p * p * (3 - 2 * p);
+        e.x = a.fromX + (a.toX - a.fromX) * u;
+        e.z = a.fromZ + (a.toZ - a.fromZ) * u;
+        e.arc = (e.boss ? 1.44 : 0.84) * 4 * p * (1 - p);
+        if (a.t >= a.wind && a.t - dt < a.wind) e.land = 0.19;
+      }
+      if (a.name === 'meteor' && !e.boss && a.t > a.wind) {
+        const drift = Math.sin((Math.PI * (a.t - a.wind)) / (a.dur - a.wind));
+        e.x -= e.face * dt * drift * 3.2;
+        e.z += e.side * dt * drift * 2.7;
+        bounded(e);
+      }
       if (a.name === 'rush' && a.t >= a.wind && a.t < a.wind + 0.19) e.x += (a.end - e.x) * dt * 20;
       if (a.t >= a.dur) {
         e.act = null;
+        e.side *= -1;
         e.cd = (e.boss ? 0.34 : e.kind === 'mage' ? 1.55 : 0.9) + 0.28 * this.rng();
       }
       return;
@@ -629,16 +819,24 @@ export class Battle {
     e.cd -= dt;
     if (e.age < 0.55) return;
     const mage = e.kind === 'mage',
-      ranged = mage || (e.boss && e.seq % 4 === 1);
-    const reach = e.elite && e.seq % 2 === 1 ? 5 : 1.55 * e.scale;
+      hound = e.kind === 'rogue',
+      ranged = mage || (e.boss && [0, 2].includes(e.seq % 5));
+    const charge = e.boss ? e.seq % 5 === 4 : e.elite && e.seq % 2 === 1;
+    const reach = charge ? 5 : 1.55 * e.scale;
     const aligned = dist < reach && Math.abs(dz) < e.scale * 0.86;
-    if (e.cd <= 0 && (ranged || aligned)) {
+    if (e.cd <= 0 && (ranged || aligned || (hound && dist < 4.42))) {
       this.windup(e);
       return;
     }
     let vx = dx - e.face * (mage ? 4.25 : 1.02 * e.scale),
       vz = dz + e.side * (mage ? 1.6 : 0.24);
-    if (!aligned || mage || e.cd > 0.42) {
+    if (hound) {
+      vx = dx - e.face * (e.cd > 0.16 ? 2.51 : 1.07);
+      vz = dz + e.side * clamp(dist * 0.55, 0.37, 2.17);
+    } else if (!e.elite && !mage) {
+      vz += e.side * clamp((dist - 1.47) * 0.46, 0, 1.24);
+    }
+    if (!aligned || mage || hound || e.cd > 0.42) {
       for (const other of this.foes)
         if (other !== e && !other.dead) {
           const x = e.x - other.x,
@@ -692,7 +890,11 @@ export class Battle {
     this.comboLife -= dt;
     if (this.comboLife <= 0) this.combo = 0;
     this.updateHero(dt, input);
-    for (const e of this.foes) this.updateFoe(e, dt);
+    updateGait(this.hero, dt, this.emit, this.stage);
+    for (const e of this.foes) {
+      this.updateFoe(e, dt);
+      updateGait(e, dt, this.emit, this.stage);
+    }
     this.foes = this.foes.filter((e) => e.dead < 0.64);
     for (const b of this.areas) {
       b.left -= dt;

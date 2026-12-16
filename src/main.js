@@ -1,7 +1,12 @@
+import { Gallery } from './gallery.js';
 import { World } from './scene.js';
 import { Effects } from './effects.js';
 import { Sound } from './audio.js';
 import { Battle, skills, traits, stages, modes, clamp } from './combat.js';
+import wind from '../audio/wind.mp3';
+import tides from '../audio/tides.mp3';
+import umbra from '../audio/umbra.mp3';
+import reel from '../audio/foley.mp3';
 import cover from '../art/keyart.png';
 import icons from '../art/icons.png';
 import court from '../art/court.png';
@@ -27,7 +32,7 @@ function save() {
 }
 const world = new World($('world')),
   fx = new Effects($('fx'), world),
-  audio = new Sound();
+  audio = new Sound([wind, tides, umbra], reel);
 audio.set(prefs);
 let battle = null,
   ready = false,
@@ -234,6 +239,7 @@ async function fullscreen() {
 }
 $('full').onclick = fullscreen;
 function dialog(name, title, kicker, body, actions) {
+  audio.pause();
   clearInput();
   panel = name;
   ui.hidden = false;
@@ -258,7 +264,19 @@ function close() {
   last = performance.now();
   clearInput();
 }
+let gallery;
+$('models').onclick = () => {
+  if (!ready) return;
+  click();
+  gallery ??= new Gallery(world, $('gallery'), local, home);
+  game.classList.add('play', 'exhibit');
+  panel = 'gallery';
+  gallery.open();
+};
 function home() {
+  gallery?.close();
+  game.classList.remove('exhibit');
+  audio.pause(true);
   battle = null;
   world.clear();
   fx.reset();
@@ -470,7 +488,7 @@ function hint(str) {
 function emit(type, p) {
   world.event(type, p);
   fx.event(type, p);
-  audio.event(type, p);
+  audio.event(type, p, battle?.hero);
   if (type === 'stage') {
     notice(p.training ? ['修炼场', '精英混战', '首领对练'][p.n] : stages[p.n]);
     hintTime = 0;
@@ -511,7 +529,8 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (k === 'Escape' || k === 'KeyP') {
     if (e.repeat) return;
-    if (panel === 'pause') close();
+    if (panel === 'gallery') home();
+    else if (panel === 'pause') close();
     else if (panel === 'settings' || panel === 'manual') back();
     else if (playing()) pause();
     return;
@@ -591,7 +610,8 @@ function updateUI(dt) {
   for (const [key, , , cd] of skills) {
     const b = buttons.get(key),
       counter = b.firstElementChild,
-      remaining = h.cd[key] || 0,
+      recall = key === 'pierce' && h.anchor && h.anchor.left <= 0.91,
+      remaining = recall ? 0 : h.cd[key] || 0,
       ult = key === 'ult';
     const ratio = ult
       ? 1 - h.energy / 100
@@ -602,17 +622,28 @@ function updateUI(dt) {
           : 0;
     label(
       counter,
-      ult && ratio
-        ? Math.floor(h.energy) + '%'
-        : remaining > 0
-          ? remaining >= 1
-            ? Math.ceil(remaining)
-            : remaining.toFixed(1)
-          : '',
+      recall
+        ? '回'
+        : ult && ratio
+          ? Math.floor(h.energy) + '%'
+          : remaining > 0
+            ? remaining >= 1
+              ? Math.ceil(remaining)
+              : remaining.toFixed(1)
+            : '',
     );
     counter.style.background = ratio
       ? 'conic-gradient(#05091add ' + Math.ceil(ratio * 360) + 'deg,transparent 0)'
       : '';
+    if (prefs.touch) {
+      const [hx, hy] = world.screen(h.x, h.y + 1, h.z);
+      const behind = key !== 'heal' && hx > W - H * 0.52 && hy > H * 0.52;
+      b.style.opacity = behind ? '.54' : '';
+    } else if (b.style.opacity) b.style.opacity = '';
+    if (key === 'pierce') {
+      b.classList.toggle('recall', !!recall);
+      if (recall) b.style.setProperty('--mark', Math.ceil(clamp(h.anchor.left / 0.91) * 360) + 'deg');
+    }
     if (key === 'heal') label(b.lastElementChild, h.potions);
     b.classList.toggle('ready', !ratio);
   }
@@ -647,6 +678,7 @@ function draw(dt) {
 function loop(now) {
   const dt = clamp((now - last) / 1000, 0, 0.069);
   last = now;
+  if (panel === 'gallery') gallery.draw(dt);
   if (playing()) {
     accumulator += dt;
     t += dt;
@@ -667,9 +699,9 @@ async function boot() {
     await world.init([court, crypt, forge]);
     ready = true;
     resize();
-    $('gpu').textContent = world.backend + '　/　1.1';
+    $('gpu').textContent = world.backend + '　/　1.3.1';
     $('start').textContent = '开始征战';
-    $('start').disabled = $('train').disabled = false;
+    $('models').disabled = $('start').disabled = $('train').disabled = false;
     requestAnimationFrame(loop);
   } catch (error) {
     console.error(error);

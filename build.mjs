@@ -8,7 +8,7 @@ const bundle = await build({
   format: 'iife',
   target: 'es2022',
   write: false,
-  loader: { '.png': 'dataurl' },
+  loader: { '.png': 'dataurl', '.mp3': 'base64' },
 });
 const css = await file('src/style.css');
 const js =

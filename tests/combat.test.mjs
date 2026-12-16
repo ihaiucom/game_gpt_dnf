@@ -165,7 +165,7 @@ test('所有角色姿态变换、蒙皮权重与关节矩阵有效', () => {
   for (const kind of ['hero', 'guard', 'dummy', 'rogue', 'knight', 'mage', 'boss']) {
     const a = createActor(kind),
       actor = kind === 'hero' ? h : { ...b.foes[0], kind };
-    assert.equal(a.mesh.skeleton.bones.length, 26);
+    assert.equal(a.mesh.skeleton.bones.length, kind === 'rogue' ? 26 : kind === 'hero' ? 33 : 32);
     const g = a.mesh.geometry.attributes;
     assert.equal(g.skinWeight.count, g.position.count);
     assert.ok(g.position.count > 4000);

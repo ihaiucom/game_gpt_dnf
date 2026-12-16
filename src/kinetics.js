@@ -193,6 +193,10 @@ export class Kinetics {
   }
   event(type, p) {
     if (type === 'swing') {
+      if (p.name === 'return') {
+        this.slash({ ...p, name: 'cut2' });
+        this.slash({ ...p, name: 'cut3' }, 0.26, 0.87);
+      }
       if (p.name === 'spin') {
         this.slash(p);
         this.slash(p, Math.PI, 0.83);
@@ -211,6 +215,8 @@ export class Kinetics {
         name: p.pattern,
         rx: p.rx,
       });
+    if (type === 'rage') this.erupt(p, 2.42, true);
+    if (type === 'impact' && p.pattern === 'crash') this.erupt(p, p.rx > 2 ? 1.61 : 0.76, true);
     if (type === 'impact' && p.pattern === 'nova') this.erupt(p, 1.93, true);
   }
   draw(dt) {

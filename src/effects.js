@@ -11,6 +11,7 @@ const tones = {
   rise: '#34cfff',
   spin: '#ca80ff',
   pierce: '#ffce46',
+  return: '#3bfaff',
   quake: '#ff501b',
   ult: '#ffe269',
   dash: '#68eaff',
@@ -264,7 +265,7 @@ export class Effects {
     this.c = canvas.getContext('2d');
     this.world = world;
     this.reset();
-    this.dust = Array.from({ length: 72 }, () => [Math.random(), Math.random(), rand(0.4, 1.9), rand(0, 6.3)]);
+    this.dust = Array.from({ length: 27 }, () => [Math.random(), Math.random(), rand(0.4, 1.9), rand(0, 6.3)]);
   }
   reset() {
     this.fx = [];
@@ -337,9 +338,21 @@ export class Effects {
         this.burst({ ...p, y: 0.31 }, col, 44, 1.5);
       }
     }
-    if (type === 'dash' || type === 'jump') {
+    if (type === 'jump' || type === 'land') {
+      this.add(type, p, type === 'jump' ? 0.23 : 0.28, '#9eeaff');
+      Object.assign(this.fx.at(-1), { drift: p.face * p.travelX * 0.073, weight: p.impact });
+    }
+    if (type === 'dash') {
       this.add(type, p, 0.33, col);
-      if (type === 'dash') Object.assign(this.fx.at(-1), { dx: p.act.dx, dz: p.act.dz });
+      Object.assign(this.fx.at(-1), { dx: p.act.dx, dz: p.act.dz });
+    }
+    if (type === 'recall') {
+      this.add('recall', p, 0.471, '#54ddff');
+      Object.assign(this.fx.at(-1), { toX: p.toX, toZ: p.toZ });
+    }
+    if (type === 'rage') {
+      this.add('shock', p, 0.73, '#fe4518');
+      this.burst({ ...p, y: 1.6 }, '#ff6422', 64, 2.5);
     }
     if (type === 'ultimate') this.ult = 2.38;
     if (type === 'hit' || type === 'hurt') {
@@ -448,13 +461,13 @@ export class Effects {
     if (game.stage !== 2) {
       c.save();
       c.transform(1, 0, -0.57, 1, 0, 0);
-      for (const offset of [0.24, 0.255, 0.33, 0.83, 0.87]) {
+      for (const offset of [0.24, 0.33, 0.83]) {
         const x = w * offset + Math.sin(time * 0.39 + offset * 12) * m * 0.73;
         const band = c.createLinearGradient(x, 0, x + m * 1.74, 0);
         band.addColorStop(0, '#fff7d900');
         band.addColorStop(0.33, game.stage ? '#66eaff' : '#fff4b7');
         band.addColorStop(1, '#fff7d900');
-        c.globalAlpha = 0.044 + 0.024 * Math.sin(time * 0.68 + offset * 9);
+        c.globalAlpha = 0.029 + 0.016 * Math.sin(time * 0.68 + offset * 9);
         c.fillStyle = band;
         c.fillRect(x, 0, 1.74 * m, h);
       }
@@ -465,15 +478,28 @@ export class Effects {
         v = (b + 2 + (game.stage === 0 ? 0.036 : -0.037) * time * d) % 1;
       const x = u * w + 15 * Math.sin(time + k),
         y = v * h;
-      c.globalAlpha = 0.32 + 0.29 * Math.sin(time * 1.4 + k);
+      c.globalAlpha = 0.18 + 0.149 * Math.sin(time * 1.4 + k);
       c.fillStyle = game.stage === 1 ? '#a1ebff' : '#ff9944';
       c.beginPath();
       c.ellipse(x, y, d * m * 0.023, d * m * 0.012, k + time * 0.88, 0, TAU);
       c.fill();
     }
+    if (game.hero.anchor) {
+      const h = game.hero,
+        a = h.anchor;
+      const src = P(a.x, 0.47, a.z),
+        dest = P(h.x, 0.84 + h.y, h.z);
+      c.save();
+      c.globalAlpha = 0.52 * clamp(a.left * 5);
+      c.setLineDash([0.12 * m, 0.083 * m]);
+      c.lineDashOffset = -time * m;
+      line(c, ...src, ...dest, m * 0.016, '#a2f9ff');
+      glow(c, ...src, m * 0.68, '#2ba0ff', 0.65);
+      c.restore();
+    }
     for (const a of [game.hero, ...game.foes]) {
       if (a.dead) continue;
-      const [x, y] = P(a.x, a.y + 1.5 * a.scale, a.z);
+      const [x, y] = P(a.x, a.y + a.arc + (a.kind === 'rogue' ? 1 : 1.5) * a.scale, a.z);
       if (a.kind === 'hero') {
         const pt = world.models.get(a)?.b.blade;
         if (pt) {
@@ -523,7 +549,49 @@ export class Effects {
       c.translate(x, y);
       c.scale(f.face, 1);
       const col = f.col;
-      if (f.type === 'slash') {
+      if (f.type === 'jump' || f.type === 'land') {
+        const land = f.type === 'land';
+        const size = land ? 0.69 + f.weight * 0.65 : 0.82;
+        c.globalAlpha = v * v * 0.48;
+        glow(c, 0, 0, m * size * 0.92, col, 0.44);
+        // Foreshortened wisps break away from the sole in the launch direction.
+        for (let j = 0; j < 7; j++) {
+          const angle = j * 2.4 + f.seed;
+          const dx = m * size * (Math.cos(angle) * (0.9 + 0.11 * (j % 3)) - 0.76 * f.drift);
+          const dy = m * size * Math.sin(angle) * 0.35;
+          c.beginPath();
+          c.moveTo(dx * ease, dy * ease);
+          c.quadraticCurveTo(
+            dx * (ease + 0.24),
+            dy * ease - m * 0.08,
+            dx * (ease + 0.33),
+            dy * (ease + 0.33) - (land ? 0 : m * 0.27 * ease),
+          );
+          c.quadraticCurveTo(dx * (ease + 0.19), dy * ease - m * 0.025, dx * ease, dy * ease);
+          c.fillStyle = col;
+          c.fill();
+        }
+      } else if (f.type === 'recall') {
+        const [tx, ty] = P(f.toX, 0.69, f.toZ);
+        const dx = (tx - x) * f.face,
+          dy = ty - y + 0.96 * m;
+        const len = Math.hypot(dx, dy);
+        c.translate(0, -0.96 * m);
+        c.rotate(Math.atan2(dy, dx));
+        const head = clamp(q * 1.93),
+          width = Math.sin(q * PI) ** 0.47;
+        for (let i = -5; i <= 5; i++) {
+          c.beginPath();
+          c.moveTo(0, 0);
+          const d = i * 0.22 * width * m;
+          c.bezierCurveTo(0.28 * len, d, 0.73 * len, -d, head * len, 0);
+          c.strokeStyle = i === 0 ? '#f8ffff' : i % 2 ? '#30eaff' : '#643bff';
+          c.lineWidth = m * (i === 0 ? 0.118 : 0.032) * width;
+          c.globalAlpha = 0.93 * v;
+          c.stroke();
+        }
+        glow(c, len * head, 0, m * 0.93, col, 0.75 * v);
+      } else if (f.type === 'slash') {
         c.translate(0, -m * 0.95);
         if (f.n === 'quake') {
           glow(c, 0, 0.8 * m, m * 2.51, col, 0.58 * v);
@@ -616,7 +684,7 @@ export class Effects {
         }
       } else {
         c.globalAlpha = v;
-        ring(c, 0, 0, m * ease * (f.type === 'jump' ? 1 : 3.4), 0.42, col, m * 0.053);
+        ring(c, 0, 0, m * ease * 3.4, 0.42, col, m * 0.053);
         glow(c, 0, 0, m * 1.4, col, 0.65 * v);
       }
       c.restore();
@@ -652,7 +720,11 @@ export class Effects {
     }
     for (const e of game.foes) {
       if (e.dead || e.boss) continue;
-      const [x, y] = P(e.x, e.y + (e.elite || e.kind === 'mage' ? 2.61 : 2.29) * e.scale, e.z),
+      const [x, y] = P(
+          e.x,
+          e.y + e.arc + (e.kind === 'rogue' ? 1.77 : e.kind === 'mage' ? 3.09 : e.elite ? 2.61 : 2.29) * e.scale,
+          e.z,
+        ),
         width = m * (e.elite ? 1.68 : 1.02);
       c.fillStyle = '#170e19df';
       c.fillRect(x - width / 2 - 1, y - 1, width + 2, 6);

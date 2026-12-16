@@ -1,6 +1,6 @@
 # Project OVERKILL · 3D 战斗参考
 
-[资料总览](../README.md) · [29 格时间轴](../index.html#timeline) · [端游机制](../dnf/README.md)
+[剑魂与气功双职业演示笔记](dual-demo.md) · [资料总览](../README.md) · [29 格时间轴](../index.html#timeline) · [端游机制](../dnf/README.md)
 
 主参考是大奔爱玩游戏在 2025-05-27 发布的[《（DNF2）地下城与勇士overkill新副本新职业演示》](https://www.bilibili.com/video/BV11vjZzaEU6/)，长 02:25。下文沿用视频中的项目名 **Project OVERKILL**。关于项目及开发商，可参照 [Gematsu 的 G-Star 2024 演示报道](https://www.gematsu.com/2024/11/project-overkill-g-star-2024-gameplay)。
 

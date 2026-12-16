@@ -1,6 +1,9 @@
 import * as T from 'three/webgpu';
 import {
   attribute,
+  output,
+  vec4,
+  mix,
   materialEmissive,
   normalView,
   positionViewDirection,
@@ -56,6 +59,10 @@ export function armorMaterial(kind) {
           ? vec3(0.65, 0.21, 1)
           : vec3(0.47, 0.27, 0.16);
   mat.emissiveNode = materialEmissive.add(glow).add(tint.mul(edge).mul(surface.x.mul(0.62).add(0.19)));
+  const key = normalView.dot(vec3(0.39, 0.66, 0.64));
+  const levels = key.smoothstep(-0.061, 0.023).mul(0.48).add(key.smoothstep(0.649, 0.728).mul(0.37)).add(0.33);
+  const cel = attribute('color', 'vec3').mul(levels).add(glow).add(materialEmissive).add(tint.mul(edge).mul(0.43));
+  mat.outputNode = vec4(mix(output.rgb, cel, 0.58), output.a);
   return mat;
 }
 
@@ -119,72 +126,169 @@ export function tailor({
     mesh(b, g, c);
   }
   function hair(head) {
-    oval(head, '#778ab2', -0.032, 0.103, 0, 0.189, 0.172, 0.169);
-    // Back layers, silver swept crown, face-framing fringe. Leave the brow exposed.
+    // Flattened locks with an asymmetric ridge and a hand-painted highlight
+    // across the crown. Use the head-to-strand vector to keep the broad faces out.
+    function lock(points, width, tint, shine = 1) {
+      const path = new T.CatmullRomCurve3(points.map(V));
+      const positions = [],
+        dye = [],
+        indices = [],
+        N = 16,
+        M = 9;
+      let prev;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N,
+          p = path.getPoint(u),
+          forward = path.getTangent(u);
+        const radial = p
+          .clone()
+          .sub(V([-0.018, 0.044, 0]))
+          .normalize();
+        const side = forward.clone().cross(radial);
+        if (side.lengthSq() < 0.0001) side.copy(prev ?? V([0, 0, 1]));
+        side.normalize();
+        if (prev && prev.dot(side) < 0) side.negate();
+        prev = side;
+        const up = side.clone().cross(forward);
+        if (up.dot(radial) < 0) up.negate();
+        const w =
+          width * (0.08 + Math.pow(1 - u, 0.63) * (0.64 + 0.68 * Math.sin(u * Math.PI))) * (1 - 0.96 * u ** 8);
+        for (let j = 0; j < M; j++) {
+          const theta = (j * Math.PI * 2) / M,
+            z = Math.cos(theta),
+            d = Math.sin(theta);
+          const mid = p
+            .clone()
+            .addScaledVector(side, w * z)
+            .addScaledVector(up, w * d * 0.413);
+          positions.push(...mid.toArray());
+          const c = new T.Color(tint);
+          const spec = Math.exp(-(((u - 0.54 + z * 0.041) / 0.073) ** 2));
+          c.multiplyScalar((0.61 + 0.28 * d + 0.21 * u) * (j === 4 ? 0.64 : 1));
+          c.lerp(new T.Color(0xe5faff), 0.65 * spec * shine);
+          dye.push(...c.toArray());
+          if (i) {
+            const a = i * M + j,
+              b = i * M + ((j + 1) % M);
+            indices.push(a - M, b - M, a, b - M, b, a);
+          }
+        }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      g.setAttribute('dye', new T.Float32BufferAttribute(dye, 3));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      mesh(head, g, tint);
+    }
+
+    const white = '#e8f2ff',
+      blue = '#a3badd',
+      middle = '#ccdcff';
+    oval(head, '#758eb6', -0.074, 0.115, 0, 0.208, 0.171, 0.173);
+    oval(head, blue, -0.022, 0.173, 0, 0.193, 0.123, 0.177);
     for (const s of [-1, 1]) {
+      // Short nape hair and long, swept side locks.
       for (let j = 0; j < 8; j++) {
-        const t = j / 7,
-          z = s * (0.05 + 0.109 * Math.sin(t * 2.16));
-        const p = [
-          [0.083, 0.175 + t * 0.054, s * 0.055],
-          [-0.076, 0.238 - 0.12 * t, z],
-          [-0.232, 0.18 - 0.263 * t, z * 1.17],
-          [-0.455 + t * 0.217, 0.25 - 0.46 * t + 0.032 * Math.sin(j * 3), z * 0.9],
-        ];
-        plume(head, ['#e6ecff', '#c7d9fb', '#b0c1e3', '#8aa3cc'][j % 4], p, 0.078 - 0.026 * t, 0.54);
+        const r = j / 7,
+          z = s * (0.046 + 0.119 * Math.sin(r * 2.17));
+        lock(
+          [
+            [0.031, 0.234, z * 0.34],
+            [-0.103, 0.279 - r * 0.15, z],
+            [-0.246, 0.163 - 0.203 * r, z * 1.13],
+            [
+              -0.371 - 0.046 * Math.cos(j * 3.12) + 0.127 * r,
+              0.304 - 0.565 * r + 0.034 * Math.cos(13 * r),
+              z * 1.04,
+            ],
+          ],
+          0.071,
+          [middle, white, blue][j % 3],
+        );
       }
-      for (let j = 0; j < 5; j++) {
-        const t = j / 4,
-          z = s * (0.022 + 0.106 * t);
-        const p = [
-          [0.008, 0.227, z * 0.3],
-          [0.128, 0.219 - 0.08 * t, z],
-          [0.182 - 0.12 * t, 0.12, z * 1.18],
-          [0.202 - 0.185 * t, 0.046 - 0.16 * t + 0.046 * Math.sin(t * 12), z * 1.36],
-        ];
-        plume(head, j % 2 ? '#e0eeff' : '#ffffff', p, 0.05, 0.86);
+      for (let j = 0; j < 4; j++) {
+        const z = s * (0.099 + 0.021 * j);
+        lock(
+          [
+            [0.021, 0.237, z * 0.39],
+            [0.091, 0.137, z * 1.23],
+            [0.078 - 0.027 * j, 0.024, z * 1.37],
+            [0.066 - 0.051 * j, -0.152 + 0.048 * j, z * 1.16],
+          ],
+          0.049,
+          j === 3 ? blue : middle,
+        );
       }
-      plume(
-        head,
-        ivory,
+      // Sculpt a different sweep on each temple.
+      lock(
         [
-          [-0.06, 0.21, 0.124 * s],
-          [-0.055, 0.078, 0.168 * s],
-          [-0.094, -0.025, 0.176 * s],
-          [-0.171, -0.158, 0.122 * s],
+          [-0.157, 0.193, -0.015 * s],
+          [-0.011, 0.287, 0.083 * s],
+          [0.121, 0.166, 0.148 * s],
+          [0.102, -0.043, 0.188 * s],
         ],
-        0.043,
-        0.77,
-      );
-      cord(
-        head,
-        gold,
-        [
-          [-0.055, -0.017, 0.162 * s],
-          [-0.06, -0.069, 0.169 * s],
-          [-0.066, -0.105, 0.16 * s],
-        ],
-        0.009,
-      );
-      jewel(head, gem, -0.066, -0.128, 0.164 * s, 0.018, 0.041, 0.016);
-    }
-    for (let j = -2; j <= 2; j++) {
-      const z = j * 0.044;
-      plume(
-        head,
-        j % 2 ? '#c5dafa' : '#fffef9',
-        [
-          [0.132, 0.192, z],
-          [0.036, 0.281, z],
-          [-0.132, 0.274, z * 1.38],
-          [-0.31, 0.321 - 0.047 * Math.abs(j), z * 1.54],
-        ],
-        0.058,
-        0.68,
+        0.077,
+        white,
       );
     }
+    for (let j = -3; j <= 3; j++) {
+      const z = j * 0.042;
+      lock(
+        [
+          [-0.149, 0.182, z * 0.66],
+          [-0.047, 0.283 - 0.019 * Math.abs(j), z],
+          [0.118, 0.247 - 0.011 * j, z * 0.86],
+          [0.211 - 0.027 * Math.abs(j), 0.131 + 0.024 * Math.cos(j * 5), z * 0.68],
+          [0.202 - 0.015 * Math.abs(j), 0.027 + 0.044 * Math.cos(j * 3.7), z - 0.046],
+        ],
+        0.048,
+        j % 2 ? white : middle,
+      );
+    }
+    lock(
+      [
+        [-0.249, 0.167, 0.015],
+        [-0.069, 0.32, 0.035],
+        [0.123, 0.259, 0.051],
+        [0.198, 0.141, 0.041],
+        [0.179, 0.016, -0.032],
+      ],
+      0.053,
+      white,
+    );
+    lock(
+      [
+        [-0.246, 0.151, -0.019],
+        [-0.136, 0.313, -0.046],
+        [0.071, 0.294, -0.062],
+        [0.246, 0.154, -0.178],
+      ],
+      0.034,
+      white,
+    );
+    lock(
+      [
+        [0.066, 0.234, 0.031],
+        [-0.044, 0.345, 0.044],
+        [-0.167, 0.354, 0.066],
+        [-0.259, 0.433, 0.167],
+      ],
+      0.031,
+      middle,
+    );
+    lock(
+      [
+        [0.032, 0.198, 0.001],
+        [-0.013, 0.309, -0.01],
+        [0.031, 0.371, -0.066],
+        [0.142, 0.388, -0.106],
+      ],
+      0.016,
+      white,
+    );
   }
-  function mantle(chest, skirt, s) {
+  function mantle(chest, skirt, s, sheath) {
     if (hero) {
       // White silk lining, a midnight surcoat, fine edge embroidery and a waist-chain.
       const L = s === 1 ? 0.84 : 1.02;
@@ -259,11 +363,11 @@ export function tailor({
       );
       for (let j = 0; j < 3; j++) jewel(chest, gold, 0.143, 0.085 + j * 0.061, s * 0.092, 0.022, 0.018, 0.019);
       if (s === 1) {
-        line(skirt, ink, [0.162, 0.044, 0.134], [-1.172, -0.541, 0.32], 0.055, 0.034);
-        line(skirt, gold, [-1.117, -0.517, 0.312], [-1.23, -0.561, 0.33], 0.041, 0.011);
+        line(sheath, ink, [0.162, 0.044, 0.134], [-1.172, -0.541, 0.32], 0.055, 0.034);
+        line(sheath, gold, [-1.117, -0.517, 0.312], [-1.23, -0.561, 0.33], 0.041, 0.011);
         for (let j = 0; j < 3; j++)
           line(
-            skirt,
+            sheath,
             gold,
             [-0.106 - j * 0.064, -0.069 - j * 0.029, 0.175],
             [-0.125 - j * 0.064, -0.078 - j * 0.029, 0.177],

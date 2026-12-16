@@ -1,5 +1,33 @@
-// Synthetic transient layers: filtered noise, resonant metal and a pitched low-end impulse.
+// Stereo position blends listener-relative distance and the visible stage position.
+// A source on the hero stays close to centre even near either edge.
+export function placement(p, listener) {
+  const x = p?.x || 0,
+    z = p?.z || 0;
+  const dx = x - (listener?.x ?? x),
+    dz = z - (listener?.z ?? z);
+  const distance = Math.hypot(dx, dz * 1.65);
+  return {
+    pan: Math.min(0.91, Math.max(-0.91, 0.067 * x + 0.086 * dx)),
+    volume: 1 / (1 + 0.048 * distance),
+    cutoff: Math.max(3400, 17200 - distance * 862 + Math.min(0, dz) * 428),
+  };
+}
+function decode(context, str) {
+  const bin = atob(str),
+    bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = bin.charCodeAt(i);
+  return context.decodeAudioData(bytes.buffer);
+}
 export class Sound {
+  constructor(tracks = [], reel = null) {
+    this.tracks = tracks;
+    this.reel = reel;
+    this.stage = -1;
+    this.ticket = 0;
+    this.footClock = new Map();
+    this.strike = 0;
+    this.offset = 0;
+  }
   init() {
     if (!globalThis.AudioContext) return;
     if (this.ctx) {
@@ -10,8 +38,8 @@ export class Sound {
     this.bus = c.createGain();
     this.music = c.createGain();
     const limiter = c.createDynamicsCompressor();
-    limiter.threshold.value = -13;
-    limiter.ratio.value = 8;
+    limiter.threshold.value = -8;
+    limiter.ratio.value = 4;
     limiter.attack.value = 0.003;
     this.bus.connect(limiter);
     this.duck = c.createGain();
@@ -21,8 +49,12 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const a = this.noise.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    this.beat = 0;
-    this.next = 0;
+    if (this.reel)
+      decode(c, this.reel)
+        .then((buf) => {
+          this.clips = buf;
+        })
+        .catch((err) => console.warn('战斗采样解码失败', err));
     this.set();
   }
   set(s = this.settings) {
@@ -35,6 +67,7 @@ export class Sound {
   voice(type, freq, end, vol, len, delay = 0, bgm = false, attack = 0.003) {
     const c = this.ctx;
     if (!c) return;
+    if (this.clips && !bgm) vol *= type === 'noise' ? 0.23 : type === 'sine' ? 0.49 : 0.25;
     const t = c.currentTime + delay;
     const gain = c.createGain(),
       noise = type === 'noise',
@@ -58,15 +91,81 @@ export class Sound {
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(vol, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    gain.connect(bgm ? this.music : this.bus);
+    if (!bgm && this.place) {
+      const pan = c.createStereoPanner();
+      pan.pan.value = this.place.pan;
+      gain.connect(pan).connect(this.bus);
+    } else gain.connect(bgm ? this.music : this.bus);
     node.start(t);
     node.stop(t + len + 0.02);
   }
-  event(type, p) {
+  clip(id, volume, rate = 1, delay = 0, sweep = 0) {
+    if (!this.clips || !this.settings.sound) return;
+    const c = this.ctx,
+      t = c.currentTime + delay;
+    const voice = c.createBufferSource(),
+      level = c.createGain(),
+      pan = c.createStereoPanner(),
+      filter = c.createBiquadFilter();
+    const pos = this.place;
+    voice.buffer = this.clips;
+    voice.playbackRate.value = rate;
+    level.gain.value = volume * pos.volume;
+    filter.type = 'lowpass';
+    filter.Q.value = -2;
+    filter.frequency.value = pos.cutoff;
+    const bound = (x) => Math.min(0.96, Math.max(-0.96, x));
+    pan.pan.setValueAtTime(bound(pos.pan - 0.5 * sweep), t);
+    pan.pan.linearRampToValueAtTime(bound(pos.pan + 0.5 * sweep), t + 0.23);
+    voice.connect(filter).connect(level).connect(pan).connect(this.bus);
+    voice.start(t, 2 * id, 1.99);
+  }
+  event(type, p, listener) {
     if (!this.ctx) return;
     const v = this.voice.bind(this),
       detune = 0.93 + Math.random() * 0.14;
-    if (type === 'wind') {
+    this.place = placement(p, listener);
+    if (type === 'foot') {
+      const priority = p.kind === 'hero' || p.kind === 'boss';
+      const now = this.ctx.currentTime;
+      if (!priority && now - (this.footClock.get('mob') ?? -1) < 0.119) return;
+      if (!priority) this.footClock.set('mob', now);
+      this.clip(7 + p.stage, priority ? 0.243 : 0.114, (detune * (p.side > 0 ? 1.05 : 0.96)) / Math.sqrt(p.scale));
+      return;
+    }
+    if (type === 'wind')
+      this.clip(
+        5,
+        0.45,
+        Math.min(1.35, 0.117 / p.wait + 0.36) * detune,
+        Math.max(0, p.wait - 0.167),
+        p.face * 0.68,
+      );
+    if (type === 'dash' || type === 'recall') this.clip(12, 0.43, detune, 0, (p.act?.dx || p.face) * 1.23);
+    if (type === 'land') this.clip(7 + Math.max(0, this.stage), 0.19 + 0.19 * (p.impact ?? 0.7), 0.8 * detune);
+    if (type === 'beat') {
+      this.clip(this.strike++ % 3, 0.57 + p.weight * 0.12, detune);
+      if (p.weight > 0.57) this.clip(3, 0.65, detune, 0.016);
+      if (p.crit || p.breaks) this.clip(4, p.breaks ? 0.53 : 0.26, detune, 0.03);
+    }
+    if (type === 'impact' || type === 'hurt') {
+      const cast = p.pattern === 'meteor';
+      if (!cast || this.ctx.currentTime - (this.lastCast ?? -1) > 0.06) {
+        this.clip(cast || p.pattern === 'crash' ? 6 : 3, cast ? 0.42 : 0.46, detune);
+        if (cast) this.lastCast = this.ctx.currentTime;
+      } else return;
+    }
+    if (type === 'swing' && p.name === 'quake' && !p.i) this.clip(6, 0.61, detune);
+    if (type === 'tell') this.clip(10, p.boss ? 0.51 : 0.21, p.kind === 'rogue' ? 1.62 : 0.87);
+    if (type === 'rage' || type === 'ultimate') this.clip(6, 0.65, 0.74);
+    if (['heal', 'perfect', 'reward'].includes(type)) this.clip(11, 0.44, detune);
+    if (type === 'recall') {
+      v('noise', 202, 4350, 0.29, 0.194, 0, false, 0.118);
+      [554, 831, 1108].forEach((f, i) => v('sine', f * 0.78, f, 0.14, 0.35, 0.034 * i));
+    } else if (type === 'land') {
+      v('noise', 528, 86, 0.28, 0.14);
+      v('sine', 121, 45, 0.13 + 0.15 * (p.impact ?? 0.7), 0.124);
+    } else if (type === 'wind') {
       const span = Math.min(0.26, p.wait);
       v('noise', 350 * detune, 3600, 0.27 + p.force * 0.12, span + 0.053, 0, false, span * 0.74);
       if (p.force > 0.62) v('triangle', 86, 212, 0.13, span + 0.017, 0, false, span * 0.55);
@@ -90,7 +189,7 @@ export class Sound {
         const gain = this.duck.gain,
           t = this.ctx.currentTime;
         gain.cancelScheduledValues(t);
-        gain.setTargetAtTime(0.29, t, 0.006);
+        gain.setTargetAtTime(0.48, t, 0.009);
         gain.setTargetAtTime(1, t + 0.081, 0.107);
         // Slightly delayed thud, small stone transients, and a tail audible on phone speakers.
         v('sine', 104, 31, 0.59, 0.399, 0.054);
@@ -99,7 +198,7 @@ export class Sound {
         for (let i = 0; i < 4; i++) v('noise', 2290 - i * 353, 405, 0.11, 0.074, 0.043 + i * 0.038);
       }
     } else if (type === 'hurt' || type === 'impact') {
-      const f = p.force || 0.6;
+      const f = p.force || (p.pattern === 'crash' ? 1.38 : 0.6);
       v('noise', 4600 * detune, 170, 0.78, 0.11 + f * 0.12);
       v('sine', 183 + f * 44, 34, 0.68, 0.17 + 0.16 * f);
       v('triangle', 145, 32, 0.26, 0.18, 0.036);
@@ -111,6 +210,14 @@ export class Sound {
       [293, 440, 587, 880].forEach((a, i) => v('triangle', a, a * 1.015, 0.21, 0.82, i * 0.063));
     } else if (type === 'tell') {
       v('sine', 235, 475, 0.085, 0.29);
+      if (p.act.name === 'crash') {
+        v('sawtooth', 84, 42, 0.18, 0.53);
+        v('noise', 162, 1952, 0.21, 0.75, 0, false, 0.53);
+      }
+      if (p.act.name === 'pounce') {
+        v('triangle', 154, 74, 0.13, 0.29);
+        v('noise', 310, 113, 0.2, 0.31);
+      }
     } else if (type === 'end' || type === 'reward' || type === 'perfect' || type === 'heal') {
       (p === false ? [329, 293, 246, 147] : [440, 660, 880, 1109]).forEach((a, i) =>
         v('sine', a, a, 0.21, 0.58, 0.082 * i),
@@ -120,32 +227,67 @@ export class Sound {
       v('triangle', 331, 330, 0.11, 0.17);
     }
   }
+
+  fadeOut(duration) {
+    if (!this.track) return;
+    const t = this.ctx.currentTime,
+      { voice, volume } = this.track;
+    volume.gain.cancelScheduledValues(t);
+    volume.gain.setTargetAtTime(0, t, duration / 5);
+    voice.stop(t + duration);
+    this.track = null;
+  }
+  pause(reset = false) {
+    if (!this.ctx) return;
+    if (reset) {
+      this.fadeOut(0.46);
+      this.ticket++;
+      this.stage = -1;
+      this.buffer = null;
+      this.offset = 0;
+    } else if (!this.paused && this.track) {
+      const now = this.ctx.currentTime;
+      this.offset = (now - this.track.start) % this.buffer.duration;
+      this.fadeOut(0.19);
+    }
+    this.paused = true;
+  }
+  play() {
+    if (this.paused || !this.buffer || this.track) return;
+    const c = this.ctx,
+      t = c.currentTime;
+    const voice = c.createBufferSource(),
+      volume = c.createGain();
+    voice.buffer = this.buffer;
+    voice.loop = true;
+    volume.gain.setValueAtTime(0.01, t);
+    volume.gain.linearRampToValueAtTime(1, t + 0.34);
+    voice.connect(volume).connect(this.music);
+    voice.start(t, this.offset || 0);
+    this.track = { voice, volume, start: t - (this.offset || 0) };
+  }
   update(active, n) {
-    if (!this.ctx || !active || this.settings.music <= 0) return;
-    const now = this.ctx.currentTime;
-    if (now + 0.07 < this.next) return;
-    this.next = Math.max(now, this.next);
-    const i = this.beat++ % 64,
-      step = n === 2 ? 0.178 : 0.225,
-      d = this.next - now;
-    const root = [73.42, 58.27, 65.41, 55][Math.floor(i / 16)];
-    const v = (type, f, end, vol, len, delay = 0, atk = 0.005) =>
-      this.voice(type, f, end, vol, len, d + delay, true, atk);
-    if (i % 8 === 0) {
-      for (const m of [1, 2, 3, 4.01])
-        v('triangle', root * m, root * m * 1.002, 0.15 / m ** 0.5, step * 13, 0, 0.23);
-      v('noise', 440, 108, 0.22, 0.9);
+    if (!this.ctx || !this.tracks[n]) return;
+    if (!active || this.settings.music <= 0) {
+      this.pause();
+      return;
     }
-    if ([0, 3, 6, 8, 11, 14].includes(i % 16)) {
-      v('sine', 136, 39, 0.49, 0.36);
-      v('noise', 560, 60, 0.26, 0.28);
+    this.paused = false;
+    if (n === this.stage) {
+      this.play();
+      return;
     }
-    if (i % 4 === 2) {
-      v('noise', 4600, 820, 0.086, 0.135);
-      v('triangle', root * 2, root, 0.128, 0.21);
-    }
-    const f = root * [4, 6, 8, 6, 9, 6, 8, 6, 4, 6, 8, 12, 9, 6, 8, 6][i % 16];
-    if (i % 2 === 0 || n === 2) v('sine', f, f, 0.082, 0.68, 0, 0.034);
-    this.next += step;
+    this.stage = n;
+    this.offset = 0;
+    this.fadeOut(0.72);
+    this.buffer = null;
+    const id = ++this.ticket;
+    decode(this.ctx, this.tracks[n])
+      .then((buf) => {
+        if (id !== this.ticket) return;
+        this.buffer = buf;
+        this.play();
+      })
+      .catch((err) => console.warn('配乐解码失败', err));
   }
 }
