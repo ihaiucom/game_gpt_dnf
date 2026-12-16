@@ -700,7 +700,7 @@ async function boot() {
     await world.init([court, crypt, forge]);
     ready = true;
     resize();
-    $('gpu').textContent = world.backend + '　/　1.3.2';
+    $('gpu').textContent = world.backend + '　/　1.3.3';
     $('start').textContent = '开始征战';
     $('models').disabled = $('start').disabled = $('train').disabled = false;
     requestAnimationFrame(loop);

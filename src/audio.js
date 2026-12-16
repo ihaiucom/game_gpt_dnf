@@ -23,7 +23,7 @@ function decode(context, str) {
 export class Sound {
   constructor(tracks = [], reel = null, movement = null) {
     this.movement = movement;
-    this.footsteps=new Footsteps();
+    this.footsteps = new Footsteps();
     this.tracks = tracks;
     this.reel = reel;
     this.stage = -1;
@@ -53,10 +53,12 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const a = this.noise.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    if(this.movement)
-      decode(c,this.movement)
-        .then(buf=>{ this.steps=buf; })
-        .catch(err=>console.warn('移动采样解码失败',err));
+    if (this.movement)
+      decode(c, this.movement)
+        .then((buf) => {
+          this.steps = buf;
+        })
+        .catch((err) => console.warn('移动采样解码失败', err));
     if (this.reel)
       decode(c, this.reel)
         .then((buf) => {
@@ -108,9 +110,9 @@ export class Sound {
     node.stop(t + len + 0.02);
   }
   clip(id, volume, rate = 1, delay = 0, sweep = 0) {
-    this.sample(this.clips,{offset:2*id,duration:1.99,volume,rate,delay,sweep});
+    this.sample(this.clips, { offset: 2 * id, duration: 1.99, volume, rate, delay, sweep });
   }
-  sample(buffer,{offset,duration,volume,rate,delay=0,sweep=0,pan:shift=0,cutoff=Infinity}){
+  sample(buffer, { offset, duration, volume, rate, delay = 0, sweep = 0, pan: shift = 0, cutoff = Infinity }) {
     if (!buffer || !this.settings.sound) return;
     const c = this.ctx,
       t = c.currentTime + delay;
@@ -126,13 +128,13 @@ export class Sound {
     filter.Q.value = -2;
     filter.frequency.value = Math.min(pos.cutoff, cutoff);
     const bound = (x) => Math.min(0.96, Math.max(-0.96, x));
-    pan.pan.setValueAtTime(bound(pos.pan +shift - 0.5 * sweep), t);
-    pan.pan.linearRampToValueAtTime(bound(pos.pan +shift+ 0.5 * sweep), t + 0.23);
+    pan.pan.setValueAtTime(bound(pos.pan + shift - 0.5 * sweep), t);
+    pan.pan.linearRampToValueAtTime(bound(pos.pan + shift + 0.5 * sweep), t + 0.23);
     voice.connect(filter).connect(level).connect(pan).connect(this.bus);
-    voice.start(t,offset,duration);
+    voice.start(t, offset, duration);
   }
   event(type, p, listener) {
-    if(type==='stage'){
+    if (type === 'stage') {
       this.footsteps.reset(p.n);
       this.footClock.clear();
       return;
@@ -141,10 +143,10 @@ export class Sound {
     const v = this.voice.bind(this),
       detune = 0.93 + Math.random() * 0.14;
     this.place = placement(p, listener);
-    if(this.steps && ['foot','push','skid','jump','land','dash'].includes(type)){
-      if(!this.settings.sound)return;
-      const cue=this.footsteps.cue(type,p,this.ctx.currentTime);
-      if(cue)this.sample(this.steps,cue);
+    if (this.steps && ['foot', 'push', 'skid', 'jump', 'land', 'dash'].includes(type)) {
+      if (!this.settings.sound) return;
+      const cue = this.footsteps.cue(type, p, this.ctx.currentTime);
+      if (cue) this.sample(this.steps, cue);
       return;
     }
     // Retain the short percussion reel as a fallback during decoding.

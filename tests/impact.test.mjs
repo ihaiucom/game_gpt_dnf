@@ -4,6 +4,7 @@ import * as T from 'three/webgpu';
 import { Battle, impactTiming } from '../src/combat.js';
 import { createActor, animate } from '../src/actors.js';
 import { Kinetics } from '../src/kinetics.js';
+import { Effects } from '../src/effects.js';
 import { Sound } from '../src/audio.js';
 import { World } from '../src/scene.js';
 
@@ -110,6 +111,48 @@ test('连续生成 200 次冲击不增加绘制对象，所有碎石、裂纹和
   for (let i = 0; i < 180; i++) fx.draw(dt);
   assert.equal(fx.stones.count + fx.cracks.count, 0);
   assert.ok(fx.ribbons.every((r) => !r.visible));
+});
+test('流星拖尾的两端透明，亮点靠前，残光随时间衰减并回收', () => {
+  const layers = [];
+  const c = {
+    canvas: {},
+    setTransform() {},
+    clearRect() {},
+    save() {},
+    restore() {},
+    scale() {},
+    translate() {},
+    beginPath() {},
+    moveTo() {},
+    quadraticCurveTo() {},
+    fillRect() {},
+    createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient(x0, _, x1) {
+      const stops = [];
+      const layer = { x0, x1, stops, alpha: 0 };
+      layers.push(layer);
+      return { layer, addColorStop: (t, color) => stops.push([t, parseInt(color.slice(-2), 16)]) };
+    },
+    fill() {
+      const layer = this.fillStyle.layer;
+      layer.alpha = Math.max(layer.alpha, this.globalAlpha);
+    },
+  };
+  const effects = new Effects({ getContext: () => c }, { screen: () => [500, 250] });
+  effects.resize(1000, 500, 1);
+  effects.dust = [];
+  const game = { stage: 2, hero: { dead: true }, foes: [] };
+  effects.event('swing', { name: 'pierce', face: -1, x: 0, z: 0 });
+  effects.draw(game, 0.02, 0.02);
+  effects.draw(game, 0.14, 0.16);
+  const [early, late] = layers;
+  assert.ok(early.x0 < late.x0 && early.x1 < late.x1);
+  assert.ok(early.alpha > late.alpha && late.alpha > 0);
+  assert.deepEqual(early.stops[0], [0, 0]);
+  assert.deepEqual(early.stops.at(-1), [1, 0]);
+  assert.ok(early.stops.some(([t, a]) => t > 0.6 && a > 200));
+  effects.draw(game, 0.2, 0.36);
+  assert.equal(effects.fx.length, 0);
 });
 test('挥空不触发打击音，重击增加低频层并暂时降低音乐增益', () => {
   const calls = [],

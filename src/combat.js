@@ -127,7 +127,8 @@ function base(kind, x, z) {
     step: 0,
     gait: 0,
     gaitSpeed: 0,
-    groundX:0,groundZ:0,
+    groundX: 0,
+    groundZ: 0,
     heading: 0,
     reverse: 1,
     act: null,
@@ -217,19 +218,25 @@ export function updateGait(a, dt, emit, stage) {
   const distance = hypot(dx, dz) / a.scale;
   const moving = a.run > 0.025 && !a.y && !a.act && !a.stun && !a.dead && !a.knock && distance > 0.0001;
   // Shoe friction follows actual ground movement, never a held key against a wall.
-  if(a.kind==='hero'){
-    const grounded=!a.y&&!a.act&&!a.dead&&!a.stun&&!a.coil&&!a.land;
-    const prev=hypot(a.groundX,a.groundZ);
-    const vx=moving ? dx/dt : 0, vz=moving ? dz/dt : 0;
-    if(grounded){
-      if(moving && prev===0 && a.gait<.14){
-        emit('push',{x:a.x,z:a.z,stage,speed:a.run*5.35,face:a.face});
-      }else if(a.gait>.73 && a.gaitSpeed>5.8 && prev>0 && (!moving || vx*a.groundX+vz*a.groundZ<0)){
-        emit('skid',{x:a.x,z:a.z,stage,speed:a.gaitSpeed,face:Math.sign(a.groundX)||a.face});
+  if (a.kind === 'hero') {
+    const grounded = !a.y && !a.act && !a.dead && !a.stun && !a.coil && !a.land;
+    const prev = hypot(a.groundX, a.groundZ);
+    const vx = moving ? dx / dt : 0,
+      vz = moving ? dz / dt : 0;
+    if (grounded) {
+      if (moving && prev === 0 && a.gait < 0.14) {
+        emit('push', { x: a.x, z: a.z, stage, speed: a.run * 5.35, face: a.face });
+      } else if (
+        a.gait > 0.73 &&
+        a.gaitSpeed > 5.8 &&
+        prev > 0 &&
+        (!moving || vx * a.groundX + vz * a.groundZ < 0)
+      ) {
+        emit('skid', { x: a.x, z: a.z, stage, speed: a.gaitSpeed, face: Math.sign(a.groundX) || a.face });
       }
     }
-    a.groundX=vx;
-    a.groundZ=vz;
+    a.groundX = vx;
+    a.groundZ = vz;
   }
   const rate = 1 - Math.exp(-dt * (a.act ? 33 : moving ? 19 : 14));
   a.gait += ((moving ? 1 : 0) - a.gait) * rate;

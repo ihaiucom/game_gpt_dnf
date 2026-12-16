@@ -52,6 +52,43 @@ function text(c, str, x, y, px, col, bold = true) {
   c.fillStyle = col;
   c.fillText(str, x, y);
 }
+// The three strikes overlap. Keep the brightest part just behind each point,
+// and let the fine strands dissolve into the previous strike instead of stacking.
+function meteorTrail(c, m, q, index) {
+  const fade = (1 - q) ** 1.18;
+  const head = 1.3 + 0.55 * decay(q);
+  const tail = -3.65 + 1.55 * q * q;
+  c.scale(m, m);
+  c.save();
+  c.scale(1, 0.16);
+  glow(c, head - 1.85, 0, 3.1, '#ff9b24', 0.34 * fade);
+  c.restore();
+  const gold = c.createLinearGradient(tail, 0, head, 0);
+  gold.addColorStop(0, '#ff872000');
+  gold.addColorStop(0.23, '#ff9c2944');
+  gold.addColorStop(0.56, '#ffca4cd8');
+  gold.addColorStop(0.86, '#fff4adff');
+  gold.addColorStop(1, '#fffad300');
+  c.fillStyle = gold;
+  function strand(start, y, end, width, opacity) {
+    const mid = start + (end - start) * 0.62;
+    const bend = y * 0.43;
+    c.globalAlpha = opacity * fade;
+    c.beginPath();
+    c.moveTo(start, y);
+    c.quadraticCurveTo(mid, bend - width, end, 0);
+    c.quadraticCurveTo(mid, bend + width, start, y);
+    c.fill();
+  }
+  const spread = (index % 2 ? -1 : 1) * (1 - 0.45 * q);
+  strand(tail + 0.47, -0.42 * spread, head - 0.42, 0.037, 0.72);
+  strand(tail, -0.19 * spread, head, 0.044, 0.9);
+  strand(tail + 0.23, 0.16 * spread, head - 0.15, 0.042, 0.87);
+  strand(tail + 0.72, 0.37 * spread, head - 0.6, 0.034, 0.67);
+  strand(tail, 0, head, 0.18, 0.24);
+  strand(tail, 0, head, 0.074, 1);
+  glow(c, head - 0.56, 0, 0.87, '#ffbc39', 0.72 * fade);
+}
 function crescent(c, r, rot, aspect, start, end, q, col, w) {
   // A tapered band with varying curvature, a luminous edge and a secondary wake.
   c.save();
@@ -611,20 +648,7 @@ export class Effects {
             crescent(c, m * (1.9 + ease), 0, 0.31, (sign * PI) / 2, (sign * PI) / 2 + 3.08, q, tint, m * 0.42);
           }
         } else if (f.n === 'pierce') {
-          c.globalAlpha = v;
-          c.shadowBlur = 16;
-          c.shadowColor = col;
-          for (let i = -3; i <= 3; i++)
-            line(
-              c,
-              -m * 3.4,
-              i * m * 0.13,
-              m * (1.5 + Math.sin(i)),
-              0,
-              m * (i === 0 ? 0.072 : 0.026),
-              i === 0 ? '#fff' : col,
-            );
-          glow(c, 1.1 * m, 0, m, col, v);
+          meteorTrail(c, m, q, f.index);
         }
       } else if (f.type === 'cut') {
         faultLine(c, f, m, q);
