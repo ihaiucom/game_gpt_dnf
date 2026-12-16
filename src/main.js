@@ -7,6 +7,7 @@ import wind from '../audio/wind.mp3';
 import tides from '../audio/tides.mp3';
 import umbra from '../audio/umbra.mp3';
 import reel from '../audio/foley.mp3';
+import movement from '../audio/movement.mp3';
 import cover from '../art/keyart.png';
 import icons from '../art/icons.png';
 import court from '../art/court.png';
@@ -32,7 +33,7 @@ function save() {
 }
 const world = new World($('world')),
   fx = new Effects($('fx'), world),
-  audio = new Sound([wind, tides, umbra], reel);
+  audio = new Sound([wind, tides, umbra], reel, movement);
 audio.set(prefs);
 let battle = null,
   ready = false,
@@ -699,7 +700,7 @@ async function boot() {
     await world.init([court, crypt, forge]);
     ready = true;
     resize();
-    $('gpu').textContent = world.backend + '　/　1.3.1';
+    $('gpu').textContent = world.backend + '　/　1.3.2';
     $('start').textContent = '开始征战';
     $('models').disabled = $('start').disabled = $('train').disabled = false;
     requestAnimationFrame(loop);

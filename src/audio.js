@@ -1,3 +1,5 @@
+import { Footsteps } from './footsteps.js';
+
 // Stereo position blends listener-relative distance and the visible stage position.
 // A source on the hero stays close to centre even near either edge.
 export function placement(p, listener) {
@@ -19,7 +21,9 @@ function decode(context, str) {
   return context.decodeAudioData(bytes.buffer);
 }
 export class Sound {
-  constructor(tracks = [], reel = null) {
+  constructor(tracks = [], reel = null, movement = null) {
+    this.movement = movement;
+    this.footsteps=new Footsteps();
     this.tracks = tracks;
     this.reel = reel;
     this.stage = -1;
@@ -49,6 +53,10 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const a = this.noise.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    if(this.movement)
+      decode(c,this.movement)
+        .then(buf=>{ this.steps=buf; })
+        .catch(err=>console.warn('移动采样解码失败',err));
     if (this.reel)
       decode(c, this.reel)
         .then((buf) => {
@@ -100,7 +108,10 @@ export class Sound {
     node.stop(t + len + 0.02);
   }
   clip(id, volume, rate = 1, delay = 0, sweep = 0) {
-    if (!this.clips || !this.settings.sound) return;
+    this.sample(this.clips,{offset:2*id,duration:1.99,volume,rate,delay,sweep});
+  }
+  sample(buffer,{offset,duration,volume,rate,delay=0,sweep=0,pan:shift=0,cutoff=Infinity}){
+    if (!buffer || !this.settings.sound) return;
     const c = this.ctx,
       t = c.currentTime + delay;
     const voice = c.createBufferSource(),
@@ -108,23 +119,35 @@ export class Sound {
       pan = c.createStereoPanner(),
       filter = c.createBiquadFilter();
     const pos = this.place;
-    voice.buffer = this.clips;
+    voice.buffer = buffer;
     voice.playbackRate.value = rate;
     level.gain.value = volume * pos.volume;
     filter.type = 'lowpass';
     filter.Q.value = -2;
-    filter.frequency.value = pos.cutoff;
+    filter.frequency.value = Math.min(pos.cutoff, cutoff);
     const bound = (x) => Math.min(0.96, Math.max(-0.96, x));
-    pan.pan.setValueAtTime(bound(pos.pan - 0.5 * sweep), t);
-    pan.pan.linearRampToValueAtTime(bound(pos.pan + 0.5 * sweep), t + 0.23);
+    pan.pan.setValueAtTime(bound(pos.pan +shift - 0.5 * sweep), t);
+    pan.pan.linearRampToValueAtTime(bound(pos.pan +shift+ 0.5 * sweep), t + 0.23);
     voice.connect(filter).connect(level).connect(pan).connect(this.bus);
-    voice.start(t, 2 * id, 1.99);
+    voice.start(t,offset,duration);
   }
   event(type, p, listener) {
+    if(type==='stage'){
+      this.footsteps.reset(p.n);
+      this.footClock.clear();
+      return;
+    }
     if (!this.ctx) return;
     const v = this.voice.bind(this),
       detune = 0.93 + Math.random() * 0.14;
     this.place = placement(p, listener);
+    if(this.steps && ['foot','push','skid','jump','land','dash'].includes(type)){
+      if(!this.settings.sound)return;
+      const cue=this.footsteps.cue(type,p,this.ctx.currentTime);
+      if(cue)this.sample(this.steps,cue);
+      return;
+    }
+    // Retain the short percussion reel as a fallback during decoding.
     if (type === 'foot') {
       const priority = p.kind === 'hero' || p.kind === 'boss';
       const now = this.ctx.currentTime;
@@ -142,7 +165,7 @@ export class Sound {
         p.face * 0.68,
       );
     if (type === 'dash' || type === 'recall') this.clip(12, 0.43, detune, 0, (p.act?.dx || p.face) * 1.23);
-    if (type === 'land') this.clip(7 + Math.max(0, this.stage), 0.19 + 0.19 * (p.impact ?? 0.7), 0.8 * detune);
+    if (type === 'land') this.clip(7 + this.footsteps.stage, 0.19 + 0.19 * (p.impact ?? 0.7), 0.8 * detune);
     if (type === 'beat') {
       this.clip(this.strike++ % 3, 0.57 + p.weight * 0.12, detune);
       if (p.weight > 0.57) this.clip(3, 0.65, detune, 0.016);
