@@ -1,4 +1,16 @@
 import * as T from 'three/webgpu';
+import {
+  int,
+  attribute,
+  positionGeometry,
+  uniform,
+  uniformArray,
+  varying,
+  vec3,
+  vec4,
+  sin as wave,
+  cos as cosine,
+} from 'three/tsl';
 import { clamp } from './combat.js';
 import { metalwork } from './ornament.js';
 
@@ -9,7 +21,7 @@ const dark = 0x10081e,
   amethyst = 0x5631ce,
   ice = 0x49eaff;
 
-function surface(coords, colors, indices, dynamic = false) {
+function surface(coords, colors, indices, animated = false) {
   const g = new T.BufferGeometry();
   g.setIndex(indices);
   for (const [name, data, size] of [
@@ -17,11 +29,10 @@ function surface(coords, colors, indices, dynamic = false) {
     ['color', colors, 4],
   ]) {
     const a = new T.Float32BufferAttribute(data, size);
-    if (dynamic) a.setUsage(T.DynamicDrawUsage);
     g.setAttribute(name, a);
   }
-  const mat = new T.MeshBasicMaterial({
-    vertexColors: true,
+  const mat = new T.MeshBasicNodeMaterial({
+    vertexColors: !animated,
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
@@ -113,8 +124,54 @@ function helix() {
         const p = (i * (steps + 1) + j) * n + k;
         idx.push(p - n - 1, p - n, p, p, p - 1, p - n - 1);
       }
-  const count = strips * (steps + 1) * n;
-  const o = surface(new Float32Array(count * 3), new Float32Array(count * 4), idx, true);
+  const coords = [],
+    paint = [];
+  for (let i = 0; i < strips; i++) {
+    for (let j = 0; j <= steps; j++) {
+      const u = j / steps,
+        sweep = Math.max(0, sin(u * PI)) ** 0.68;
+      for (const [d, c, alpha] of band) {
+        coords.push(u, i, d);
+        paint.push(c, sweep, alpha * (i % 2 ? 0.66 : 0.96) * sweep, u ** 1.44);
+      }
+    }
+  }
+  const o = surface(coords, paint, idx, true);
+  const curve = uniform(new T.Vector4()),
+    shape = uniform(new T.Vector4());
+  const palette = uniformArray(tints[0], 'color');
+  const p = positionGeometry,
+    tone = attribute('color', 'vec4');
+  const q = curve.x,
+    power = curve.y;
+  const theta = p.y
+    .mul(tau / strips)
+    .add(curve.z)
+    .add(p.x.mul(curve.w));
+  const rough = wave(theta.mul(8).add(q.mul(23)))
+    .mul(0.078)
+    .add(wave(theta.mul(17).sub(q.mul(13))).mul(0.038))
+    .mul(shape.x);
+  const r = p.x
+    .mul(shape.z)
+    .add(shape.y)
+    .mul(wave(theta.mul(3)).mul(0.07).add(rough.mul(0.36)).add(1));
+  const y = tone.w
+    .mul(shape.w)
+    .add(wave(theta.mul(2.12)).mul(0.23))
+    .add(rough)
+    .add(0.09);
+  const w = tone.y.mul(wave(theta.mul(3.15).add(p.y)).mul(0.27).add(power.mul(0.26)).add(0.58)).mul(p.z);
+  const radius = r.add(w.mul(0.71));
+  o.material.positionNode = vec3(
+    radius.mul(cosine(theta)),
+    y.add(w.mul(rough.add(1.18))).max(0.05),
+    radius.mul(wave(theta)).mul(0.89),
+  );
+  o.material.colorNode = varying(vec4(palette.element(int(tone.x)), power.mul(tone.z)));
+  o.curve = curve.value;
+  o.shape = shape.value;
+  o.palette = palette;
   o.renderOrder = 36;
   o.visible = false;
   return o;
@@ -125,37 +182,17 @@ function twirl(o, dt) {
     o.visible = false;
     return;
   }
-  const { position, color } = o.geometry.attributes;
-  const palette = tints[o.variant];
-  const power = clamp(q * 9) * clamp((1 - q) * 3);
-  let k = 0;
-  for (let i = 0; i < strips; i++) {
-    const a = (tau * i) / strips + q * (o.variant === 0 ? 14 : 7);
-    for (let j = 0; j <= steps; j++) {
-      const u = j / steps;
-      const theta = a + u * (o.variant === 0 ? 4.73 : 3.1);
-      const rough =
-        (o.variant === 0 ? 0.48 : 1) * (0.078 * sin(8 * theta + q * 23) + 0.038 * sin(17 * theta - q * 13));
-      const x = cos(theta),
-        z = sin(theta);
-      const sweep = Math.max(0, sin(u * PI)) ** 0.68;
-      const r =
-        o.r *
-        (o.variant === 0 ? 0.97 - 0.56 * u : 0.54 + 0.34 * u) *
-        (0.56 + 0.44 * power) *
-        (1 + 0.07 * sin(theta * 3) + rough * 0.36);
-      const height = (o.variant === 0 ? 2.44 : o.variant === 1 ? 3.44 : 2.28) * power;
-      const y = 0.09 + u ** 1.44 * height + 0.23 * sin(theta * 2.12) + rough;
-      const w = sweep * (0.58 + 0.27 * sin(theta * 3.15 + i) + 0.26 * power);
-      for (const [d, c, alpha] of band) {
-        const radius = r + d * w * 0.71;
-        position.setXYZ(k, radius * x, Math.max(0.05, y + w * d * (1.18 + rough)), radius * z * 0.89);
-        const col = palette[c];
-        color.setXYZW(k++, col.r, col.g, col.b, power * sweep * alpha * (i % 2 ? 0.66 : 0.96));
-      }
-    }
-  }
-  position.needsUpdate = color.needsUpdate = true;
+  const spin = o.variant === 0,
+    power = clamp(q * 9) * clamp((1 - q) * 3);
+  const radius = o.r * (0.56 + 0.44 * power);
+  o.palette.array = tints[o.variant];
+  o.curve.set(q, power, q * (spin ? 14 : 7), spin ? 4.73 : 3.1);
+  o.shape.set(
+    spin ? 0.48 : 1,
+    radius * (spin ? 0.97 : 0.54),
+    radius * (spin ? -0.56 : 0.34),
+    power * (spin ? 2.44 : o.variant === 1 ? 3.44 : 2.28),
+  );
 }
 function mote(parent) {
   return metalwork(
@@ -173,8 +210,11 @@ function mote(parent) {
 
 export class Spellcraft {
   constructor(scene) {
-    this.pool = Array.from({ length: 13 }, () => {
-      const o = stain();
+    const first = stain();
+    this.pool = Array.from({ length: 13 }, (_, i) => {
+      const o = i ? new T.Mesh(first.geometry, first.material.clone()) : first;
+      o.frustumCulled = false;
+      o.renderOrder = first.renderOrder;
       scene.add(o);
       return o;
     });

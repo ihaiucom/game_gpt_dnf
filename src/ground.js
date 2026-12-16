@@ -146,8 +146,6 @@ export function locator(g, maps, elite) {
 }
 export function warning(maps, b) {
   const g = new T.Group();
-  g.position.set(b.x, 0, b.z);
-  g.scale.set(b.rx, 1, b.rz);
   const zone = layer(g, maps.danger, 0xffffff, 0.018, 12);
   const front = layer(g, maps.pulse, 0xffffff, 0.022, 13);
   const last = layer(g, maps.glints, 0xffce72, 0.023, 14, true);
@@ -163,6 +161,12 @@ export function warning(maps, b) {
     last.rotation.z = q * 3.04;
     last.material.opacity = 0.29 + 0.69 * urgent;
   };
-  g.update(0);
+  g.place = (area) => {
+    g.position.set(area.x, 0, area.z);
+    g.scale.set(area.rx, 1, area.rz);
+    g.update(0);
+    return g;
+  };
+  g.place(b);
   return g;
 }

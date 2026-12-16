@@ -4,6 +4,7 @@ import { clamp } from './combat.js';
 import { Kinetics } from './kinetics.js';
 import { Spellcraft } from './spells.js';
 import { Arena } from './arena.js';
+import { shadowFloor } from './shadows.js';
 import { silhouette } from './regalia.js';
 import { groundMaps, locator, warning } from './ground.js';
 import { scenery, projectStage, valley } from './depth.js';
@@ -34,7 +35,7 @@ function flat(parent, geometry, color, opacity, y, map = null, add = false) {
     opacity,
     depthWrite: false,
     blending: add ? T.AdditiveBlending : T.NormalBlending,
-    side: T.DoubleSide,
+    side: T.FrontSide,
   });
   const obj = new T.Mesh(geometry, mat);
   obj.position.y = y;
@@ -47,11 +48,16 @@ const scale = (obj, x, z = x) => obj.scale.set(x, z, 1);
 export class World {
   constructor(canvas) {
     this.scene = new T.Scene();
+    // Both the shadow and main passes use the same transforms for this frame.
+    this.scene.matrixWorldAutoUpdate = false;
     this.kinetics = new Kinetics(this.scene);
     this.spells = new Spellcraft(this.scene);
     this.canvas = canvas;
     this.models = new Map();
     this.areas = new Map();
+    this.arenas = [];
+    this.spareModels = new Map();
+    this.spareAreas = [];
     this.cam = new T.PerspectiveCamera(19.8, 16 / 9, 0.1, 160);
     this.tmp = new T.Vector3();
     this.soft = softMap();
@@ -60,23 +66,17 @@ export class World {
     this.light.position.set(4, 6, 5);
     this.back = new T.DirectionalLight(0xc7eaff, 3.2);
     this.back.position.set(-9, 14, -8);
-    // A transparent receiver lets articulated shadows follow the painting's floor.
-    const floor = new T.Mesh(
-      new T.PlaneGeometry(30, 19),
-      new T.ShadowMaterial({ color: 0x170f28, opacity: 0.42, depthWrite: false }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.006;
-    floor.receiveShadow = true;
     this.back.castShadow = true;
     const shadow = this.back.shadow;
+    shadow.autoUpdate = false;
     Object.assign(shadow.camera, { left: -11, right: 11, bottom: -10, top: 10, near: 0.1, far: 39 });
     shadow.camera.updateProjectionMatrix();
     shadow.mapSize.set(1536, 1536);
     shadow.bias = -0.00031;
     shadow.normalBias = 0.018;
     shadow.radius = 2.6;
-    this.scene.add(floor);
+    this.receiver = shadowFloor(this.models, this.back);
+    this.scene.add(this.receiver);
     this.flare = new T.PointLight(0x57caff, 0, 6);
     this.scene.add(this.haze, this.light, this.back, this.flare);
     this.scene.background = new T.Color(0x14151a);
@@ -119,13 +119,16 @@ export class World {
   }
   stage(n) {
     this.n = n;
-    this.arena?.dispose();
-    this.arena = new Arena(this.scene, n, this.soft);
+    this.arena?.root.removeFromParent();
+    let arena = this.arenas[n];
+    if (arena) {
+      arena.reset();
+      this.scene.add(arena.root);
+    } else this.arenas[n] = arena = new Arena(this.scene, n, this.soft);
+    this.arena = arena;
     this.depthFocus = 0;
-    this.horizon.material.map = this.maps[n];
-    this.horizon.material.needsUpdate = true;
-    this.surfaces.material.map = this.maps[n];
-    this.surfaces.material.needsUpdate = true;
+    // All three maps have identical shader layouts, only the bound texture changes.
+    this.horizon.material.map = this.surfaces.material.map = this.maps[n];
     this.light.color.set([0xffe6cc, 0xd4edff, 0xffdfd6][n]);
     this.back.color.set([0xffe9ae, 0x70f7ff, 0xff8955][n]);
     this.clear();
@@ -140,18 +143,37 @@ export class World {
     this.horizon.material.color.copy(this.surfaces.material.color).multiplyScalar(0.92);
   }
   clear() {
+    this.lastPose = -1;
     this.kinetics.clear();
     this.spells.clear();
-    for (const m of this.models.values()) m.dispose();
-    for (const g of this.areas.values()) this.removeGround(g);
+    for (const m of this.models.values()) this.releaseActor(m);
+    for (const g of this.areas.values()) this.releaseArea(g);
     for (const echo of this.echoes) echo.root.visible = false;
     this.nextEcho = 0;
+    this.echoIndex = 0;
     this.models.clear();
     this.areas.clear();
   }
   removeGround(g) {
     g.traverse((o) => o.material?.dispose());
     g.removeFromParent();
+  }
+  // Detach unused rigs completely so scene traversal and shadow passes skip them.
+  // Each wave has at most two of any enemy kind and only one protagonist or boss.
+  releaseActor(m) {
+    let pool = this.spareModels.get(m.kind);
+    if (!pool) this.spareModels.set(m.kind, (pool = []));
+    const limit = m.kind === 'hero' || m.kind === 'boss' ? 1 : 2;
+    if (pool.length >= limit) return m.dispose();
+    m.root.removeFromParent();
+    m.g.removeFromParent();
+    m.resetPose();
+    pool.push(m);
+  }
+  releaseArea(g) {
+    if (this.spareAreas.length >= 8) return this.removeGround(g);
+    g.removeFromParent();
+    this.spareAreas.push(g);
   }
   afterimages(h, model, t) {
     const n = h.act?.name;
@@ -209,6 +231,12 @@ export class World {
     return [(v.x * 0.5 + 0.5) * this.w, (0.5 - v.y * 0.5) * this.h];
   }
   actor(a) {
+    const cached = this.spareModels.get(a.kind)?.pop();
+    if (cached) {
+      this.scene.add(cached.g, cached.root);
+      this.models.set(a, cached);
+      return cached;
+    }
     const m = createActor(a.kind),
       g = new T.Group();
     const shadow = flat(g, quad, 0x090312, 0.94, 0.004, this.soft);
@@ -228,7 +256,7 @@ export class World {
     return m;
   }
   telegraph(b) {
-    const g = warning(this.mapsFX, b);
+    const g = this.spareAreas.pop()?.place(b) ?? warning(this.mapsFX, b);
     this.areas.set(b, g);
     this.scene.add(g);
     return g;
@@ -283,7 +311,8 @@ export class World {
     this.beatAge += dt;
     // Pull back near edges, leaving room for off-axis enemies during the punch-in.
     let framing = 1.152 - 0.034 * clamp((Math.hypot(h.travelX, h.travelZ) - 5) / 4);
-    for (const a of [h, ...game.foes]) {
+    const fighters = [h, ...game.foes];
+    for (const a of fighters) {
       const edge = Math.abs(a.x - this.focus) + a.scale * 0.59;
       framing = Math.min(framing, (9.14 - a.z * 0.267) / edge);
     }
@@ -307,14 +336,18 @@ export class World {
     });
     for (const [a, m] of this.models)
       if (a !== h && !game.foes.includes(a)) {
-        m.dispose();
+        this.releaseActor(m);
         this.models.delete(a);
       }
-    for (const a of [h, ...game.foes]) {
+    const poseChanged = this.lastPose !== game.motionTime;
+    for (const a of fighters) {
       const m = this.models.get(a) || this.actor(a);
-      m.front = a === h && this.overlap;
-      animate(m, a, game.motionTime);
-      m.locate?.(a, game.motionTime);
+      const front = a === h && this.overlap;
+      if (poseChanged || m.front !== front || m.lastT == null) {
+        m.front = front;
+        animate(m, a, game.motionTime);
+        m.locate?.(a, game.motionTime);
+      }
       if (a === h) {
         this.afterimages(h, m, game.motionTime);
         m.outline.show(this.overlap);
@@ -326,7 +359,7 @@ export class World {
     }
     for (const [b, g] of this.areas)
       if (!game.areas.includes(b)) {
-        this.removeGround(g);
+        this.releaseArea(g);
         this.areas.delete(b);
       }
     for (const b of game.areas) {
@@ -347,6 +380,16 @@ export class World {
     this.spells.draw(game, dt);
     this.kinetics.draw(dt);
     this.flock(this.n, t, this.dist);
+    for (const object of this.scene.children) {
+      if (object.visible) object.updateMatrixWorld();
+    }
+    // During hit stop only the camera, lighting and VFX advance. Keep the
+    // last cast shadow, but keep projecting it through the moving camera.
+    if (poseChanged) {
+      this.receiver.updateFootprint();
+      this.back.shadow.needsUpdate = true;
+      this.lastPose = game.motionTime;
+    }
     this.gpu.render(this.scene, this.cam);
   }
 }

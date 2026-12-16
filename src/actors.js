@@ -4,15 +4,33 @@ import { hound, poseHound } from './hound.js';
 import { tailor, armorMaterial } from './regalia.js';
 import * as T from 'three/webgpu';
 import { clamp, strideLength, coilTime } from './combat.js';
+import { bytesFromBase64 } from './binary.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z),
   PI = Math.PI,
   sin = Math.sin,
   cos = Math.cos;
 const cache = new Map();
+export async function loadActors({ models, binary }) {
+  if (!globalThis.DecompressionStream) return;
+  const compressed = new Blob([bytesFromBase64(binary)]);
+  const stream = compressed.stream().pipeThrough(new DecompressionStream('gzip'));
+  const buffer = await new Response(stream).arrayBuffer();
+  const types = { Float32Array, Uint16Array, Uint32Array };
+  for (const [kind, { joints, attributes }] of Object.entries(models)) {
+    const geometry = new T.BufferGeometry();
+    for (const [name, width, type, offset, length] of attributes) {
+      const data = new types[type](buffer, offset, length);
+      const attribute = new T.BufferAttribute(data, width);
+      if (name === 'index') geometry.setIndex(attribute);
+      else geometry.setAttribute(name, attribute);
+    }
+    cache.set(kind, { geometry, joints });
+  }
+}
 // All armor plates, hair locks and cloth panels share one vertex-coloured skin per character.
 // Armor uses rigid weights. The train, piping and embroidery blend adjacent links.
-function sculpt(kind) {
+export function sculpt(kind) {
   const hero = kind === 'hero',
     boss = kind === 'boss',
     heavy = boss || kind === 'knight',
@@ -531,11 +549,23 @@ export function createActor(kind, ghost = false) {
   mesh.bind(new T.Skeleton(Object.values(b)));
   mesh.frustumCulled = false;
   return {
+    kind,
     root,
     mesh,
     mat,
     b,
     face,
+    resetPose() {
+      this.lastT = this.prevZ = this.spring = this.grip = this.blend = null;
+      this.bank = this.orbit = this.unwind = 0;
+      this.spin = this.front = false;
+      for (const { name, offset } of joints) {
+        const bone = b[name];
+        bone.position.fromArray(offset);
+        bone.rotation.set(0, 0, 0, 'XYZ');
+        bone.scale.setScalar(1);
+      }
+    },
     dispose() {
       face?.dispose();
       mat.dispose();

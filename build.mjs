@@ -1,8 +1,10 @@
 import { build } from 'esbuild';
+import { bakeActors } from './bake.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 const file = (name) => readFile(name, 'utf8');
 const bundle = await build({
   entryPoints: ['src/main.js'],
+  define: { __RIGS__: JSON.stringify(bakeActors()) },
   bundle: true,
   minify: true,
   format: 'iife',

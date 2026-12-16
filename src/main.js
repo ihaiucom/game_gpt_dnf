@@ -1,5 +1,7 @@
 import { Gallery } from './gallery.js';
 import { World } from './scene.js';
+import { loadActors } from './actors.js';
+import { bytesFromBase64 } from './binary.js';
 import { Effects } from './effects.js';
 import { Sound } from './audio.js';
 import { Battle, skills, traits, stages, modes, clamp } from './combat.js';
@@ -73,9 +75,7 @@ let stick = null,
   H = 0;
 // Keep large embedded PNGs out of CSS custom properties, which have a size limit.
 function artURL(data) {
-  const raw = atob(data.slice(data.indexOf(',') + 1)),
-    bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+  const bytes = bytesFromBase64(data.slice(data.indexOf(',') + 1));
   return 'url("' + URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) + '")';
 }
 game.style.setProperty('--cover', artURL(cover));
@@ -568,7 +568,14 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && playing()) pause();
 });
-const fill = (id, v) => ($(id).style.transform = 'scaleX(' + clamp(v) + ')');
+const lastFill = new Map();
+function fill(id, v) {
+  v = clamp(v);
+  if (lastFill.get(id) === v) return;
+  lastFill.set(id, v);
+  $(id).style.transform = 'scaleX(' + v + ')';
+}
+const cooldowns = new Map();
 function label(el, value) {
   const str = String(value);
   if (el.textContent !== str) el.textContent = str;
@@ -578,7 +585,7 @@ function updateUI(dt) {
     boss = battle.foes.find((e) => e.boss);
   const banner = $('cutin'),
     elapsed = 2.38 - fx.ult;
-  banner.hidden = elapsed >= 0.88;
+  if (banner.hidden !== elapsed >= 0.88) banner.hidden = elapsed >= 0.88;
   if (!banner.hidden) {
     const v = clamp(elapsed / 0.14),
       out = clamp((elapsed - 0.65) / 0.23);
@@ -586,7 +593,7 @@ function updateUI(dt) {
     banner.style.transform = 'translateX(' + ((1 - v) ** 3 * 85 - out ** 2 * 64) + '%) skewY(-3deg)';
     banner.style.backgroundPosition = 'center,' + (74 + elapsed * 6) + '% 15%';
   }
-  $('boss').hidden = !boss;
+  if ($('boss').hidden !== !boss) $('boss').hidden = !boss;
   if (boss) {
     label(
       $('phase'),
@@ -608,6 +615,11 @@ function updateUI(dt) {
     $('wave'),
     (battle.training ? '自由练习' : boss ? '首领战' : '第 ' + (battle.wave + 1) + ' / 3 波') + '　' + duration(),
   );
+  let behind = false;
+  if (prefs.touch) {
+    const [hx, hy] = world.screen(h.x, h.y + 1, h.z);
+    behind = hx > W - H * 0.52 && hy > H * 0.52;
+  }
   for (const [key, , , cd] of skills) {
     const b = buttons.get(key),
       counter = b.firstElementChild,
@@ -633,20 +645,19 @@ function updateUI(dt) {
               : remaining.toFixed(1)
             : '',
     );
-    counter.style.background = ratio
-      ? 'conic-gradient(#05091add ' + Math.ceil(ratio * 360) + 'deg,transparent 0)'
-      : '';
-    if (prefs.touch) {
-      const [hx, hy] = world.screen(h.x, h.y + 1, h.z);
-      const behind = key !== 'heal' && hx > W - H * 0.52 && hy > H * 0.52;
-      b.style.opacity = behind ? '.54' : '';
-    } else if (b.style.opacity) b.style.opacity = '';
+    const degrees = Math.ceil(ratio * 360);
+    if (cooldowns.get(key) !== degrees) {
+      cooldowns.set(key, degrees);
+      counter.style.background = degrees ? 'conic-gradient(#05091add ' + degrees + 'deg,transparent 0)' : '';
+      b.classList.toggle('ready', !ratio);
+    }
+    const alpha = key !== 'heal' && behind ? '0.54' : '';
+    if (b.style.opacity !== alpha) b.style.opacity = alpha;
     if (key === 'pierce') {
       b.classList.toggle('recall', !!recall);
       if (recall) b.style.setProperty('--mark', Math.ceil(clamp(h.anchor.left / 0.91) * 360) + 'deg');
     }
     if (key === 'heal') label(b.lastElementChild, h.potions);
-    b.classList.toggle('ready', !ratio);
   }
   if (battle.combo > 1) label($('count'), battle.combo);
   $('combo').style.opacity = battle.combo > 1 ? 1 : 0;
@@ -695,15 +706,47 @@ function loop(now) {
 }
 controls();
 $('train').disabled = true;
+// Prime the actual rigs, effects and pipelines while the field is hidden.
+// One scene per idle period. Never touch an active game, gallery or dialog.
+function prepareTitle() {
+  if (!window.requestIdleCallback) return;
+  const scenes = [
+    [false, 0, 'pierce'],
+    [true, 0, 'spin'],
+    [true, 1, 'quake'],
+    [true, 2, 'attack'],
+  ];
+  const next = () => {
+    if (battle || panel || document.hidden) return;
+    const [training, arena, skill] = scenes.shift();
+    try {
+      const preview = new Battle({ training, arena, emit: (type, p) => world.event(type, p) });
+      preview.press(skill);
+      const frames = skill === 'quake' ? 65 : 24;
+      for (let i = 0; i < frames; i++) preview.step(1 / 120);
+      world.draw(preview, 0);
+    } finally {
+      world.clear();
+    }
+    if (scenes.length) requestAnimationFrame(() => requestIdleCallback(next));
+  };
+  requestIdleCallback(next);
+}
 async function boot() {
   try {
-    await world.init([court, crypt, forge]);
+    const init = world.init([court, crypt, forge]);
+    const rigs =
+      typeof __RIGS__ === 'undefined'
+        ? null
+        : loadActors(__RIGS__).catch((error) => console.warn('模型解压失败，改用实时生成', error));
+    await Promise.all([init, rigs]);
     ready = true;
     resize();
-    $('gpu').textContent = world.backend + '　/　1.3.3';
+    $('gpu').textContent = world.backend + '　/　1.4.0';
     $('start').textContent = '开始征战';
     $('models').disabled = $('start').disabled = $('train').disabled = false;
     requestAnimationFrame(loop);
+    requestAnimationFrame(prepareTitle);
   } catch (error) {
     console.error(error);
     $('start').textContent = '图形设备不可用';

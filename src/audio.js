@@ -1,4 +1,5 @@
 import { Footsteps } from './footsteps.js';
+import { bytesFromBase64 } from './binary.js';
 
 // Stereo position blends listener-relative distance and the visible stage position.
 // A source on the hero stays close to centre even near either edge.
@@ -15,10 +16,7 @@ export function placement(p, listener) {
   };
 }
 function decode(context, str) {
-  const bin = atob(str),
-    bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bytes.length; i++) bytes[i] = bin.charCodeAt(i);
-  return context.decodeAudioData(bytes.buffer);
+  return context.decodeAudioData(bytesFromBase64(str).buffer);
 }
 export class Sound {
   constructor(tracks = [], reel = null, movement = null) {

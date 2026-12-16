@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { int, attribute, positionGeometry, uniform, uniformArray, varying, vec3, vec4, sin, cos } from 'three/tsl';
 import { clamp } from './combat.js';
 const rand = (l, h) => l + Math.random() * (h - l),
   tau = Math.PI * 2;
@@ -27,9 +28,8 @@ const cross = [
   [0.611, 2, 0.71],
   [0.652, 2, 0],
 ];
-const segments = 48,
-  verts = (segments + 1) * cross.length;
-function ribbon() {
+const segments = 48;
+function ribbonGeometry() {
   const geo = new T.BufferGeometry(),
     index = [];
   for (let i = 1; i <= segments; i++)
@@ -39,17 +39,25 @@ function ribbon() {
       index.push(p - 1, p, q, q, q - 1, p - 1);
     }
   geo.setIndex(index);
-  for (const [name, width] of [
-    ['position', 3],
-    ['color', 4],
-  ])
-    geo.setAttribute(
-      name,
-      new T.BufferAttribute(new Float32Array(width * verts), width).setUsage(T.DynamicDrawUsage),
-    );
-  const mat = new T.MeshBasicMaterial({
+  // Store the authored cross section once. Vertex shading moves every edge
+  // and filament at the original resolution, including the alpha flicker.
+  const coords = [],
+    paint = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments,
+      alpha = Math.sin(u * Math.PI) ** 0.46;
+    for (const [j, [dist, tint, opacity]] of cross.entries()) {
+      coords.push(u, alpha, dist);
+      paint.push(tint, 1.23 * alpha * opacity, j, j >= 9 ? 0.92 : j < 3 ? 0.62 : 0);
+    }
+  }
+  geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
+  geo.setAttribute('color', new T.Float32BufferAttribute(paint, 4));
+  return geo;
+}
+function ribbon(geo) {
+  const mat = new T.MeshBasicNodeMaterial({
     side: T.DoubleSide,
-    vertexColors: true,
     transparent: true,
     depthWrite: false,
   });
@@ -58,6 +66,32 @@ function ribbon() {
   r.frustumCulled = false;
   r.renderOrder = 40;
   r.visible = false;
+  const arc = uniform(new T.Vector4()),
+    plane = uniform(new T.Vector4()),
+    sweep = uniform(new T.Vector4());
+  const palette = uniformArray(colors[0], 'color');
+  const p = positionGeometry,
+    paint = attribute('color', 'vec4');
+  const q = sweep.x;
+  const ang = arc.x.sub(p.x.oneMinus().mul(arc.y));
+  const wave = sin(ang.mul(8).add(q.mul(21)))
+    .mul(0.061)
+    .add(sin(ang.mul(18).sub(q.mul(13))).mul(0.033));
+  const gap = arc.w.mul(p.y).mul(p.x.mul(0.75).add(0.4).add(wave));
+  const rad = arc.z.add(gap.mul(p.z.add(paint.w.mul(wave))));
+  const side = sin(ang).mul(rad);
+  const lift = plane.x.add(side.mul(plane.y)).add(sin(ang.add(sweep.w)).mul(sweep.z));
+  mat.positionNode = vec3(cos(ang).mul(rad).add(plane.w).mul(sweep.y), lift.max(0.04), side.mul(plane.z));
+  const flicker = paint.z.greaterThan(8).select(
+    sin(ang.mul(12).add(paint.z).add(q.mul(32)))
+      .mul(0.31)
+      .add(0.69),
+    1,
+  );
+  mat.colorNode = varying(
+    vec4(palette.element(int(paint.x)), paint.y.mul(q.mul(q).oneMinus()).mul(flicker).saturate()),
+  );
+  r.shape = { arc: arc.value, plane: plane.value, sweep: sweep.value, palette };
   return r;
 }
 function paintRibbon(r, q) {
@@ -76,43 +110,23 @@ function paintRibbon(r, q) {
   const head = spin ? a.i * 2.132 + q * 4.15 : 1.93 * easing + 0.095;
   const radius =
     (enemy ? a.rx * 1.04 : spin ? 3.39 : wide ? 2.49 : rise ? 2.4 : 2.17) * (0.87 + 0.18 * easing) * r.offset;
-  const { position, color } = r.geometry.attributes;
-  let k = 0;
-  for (let i = 0; i <= segments; i++) {
-    const u = i / segments,
-      alpha = Math.sin(u * Math.PI) ** 0.46,
-      ang = head - (1 - u) * length + r.phase;
-    const waviness = 0.061 * Math.sin(ang * 8 + q * 21) + 0.033 * Math.sin(ang * 18 - q * 13);
-    const gap = width * alpha * (0.4 + 0.75 * u + waviness),
-      c = Math.cos(ang),
-      s = Math.sin(ang);
-    for (const [j, [dist, tint, opacity]] of cross.entries()) {
-      const rad = radius + gap * (dist + (j >= 9 ? 0.92 * waviness : j < 3 ? 0.62 * waviness : 0));
-      const dx = c * rad,
-        side = s * rad;
-      let y = spin
-        ? 0.91 + 0.47 * Math.sin(ang + a.i * 1.2) + r.phase * 0.082
-        : rise
-          ? 1.5 + side * 0.91
-          : wide
-            ? 1.45 - side * 0.67
-            : up
-              ? 1.273 + side * 0.42
-              : 1.16 - side * 0.32;
-      const z = spin ? side * 0.87 : rise ? 0.285 * side : wide ? 0.39 * side : up ? -0.71 * side : 0.81 * side;
-      position.setXYZ(k, (dx + (spin ? 0 : 0.16)) * a.face, Math.max(0.04, y), z);
-      const col = palette[tint];
-      const flicker = j > 8 ? 0.69 + 0.31 * Math.sin(ang * 12 + j + q * 32) : 1;
-      color.setXYZW(k++, col.r, col.g, col.b, clamp(1.23 * alpha * opacity * (1 - q * q) * flicker));
-    }
-  }
-  position.needsUpdate = color.needsUpdate = true;
+  const shape = r.shape;
+  shape.palette.array = palette;
+  shape.arc.set(head + r.phase, length, radius, width);
+  shape.plane.set(
+    spin ? 0.91 + r.phase * 0.082 : rise ? 1.5 : wide ? 1.45 : up ? 1.273 : 1.16,
+    spin ? 0 : rise ? 0.91 : wide ? -0.67 : up ? 0.42 : -0.32,
+    spin ? 0.87 : rise ? 0.285 : wide ? 0.39 : up ? -0.71 : 0.81,
+    spin ? 0 : 0.16,
+  );
+  shape.sweep.set(q, a.face, spin ? 0.47 : 0, spin ? a.i * 1.2 : 0);
 }
 // All bursts share two instanced draws. Stones rotate, fall, bounce once and shrink.
 // The ground cracks are flattened shards and follow the actual ground plane.
 export class Kinetics {
   constructor(scene) {
-    this.ribbons = Array.from({ length: 8 }, () => ribbon());
+    const band = ribbonGeometry();
+    this.ribbons = Array.from({ length: 8 }, () => ribbon(band));
     this.next = 0;
     const geo = new T.DodecahedronGeometry(1),
       mat = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.95 });

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { attribute, positionGeometry, uniform, vec3, sin as wave, cos as cosine } from 'three/tsl';
 import { metalwork, disposeGroup } from './ornament.js';
 import { clamp } from './combat.js';
 const { sin, cos, PI } = Math,
@@ -47,22 +48,35 @@ function wash(root, soft, x, y, z, w, h, color, alpha, floor = false) {
   root.add(m);
   return m;
 }
-function movingSurface(root, coords, colors, indices) {
+// The mesh and per-vertex parameters stay on the GPU. Only the simulation
+// clock, impact force and boss rage change from frame to frame.
+function movingSurface(root, coords, colors, indices, deform, params, fire = false) {
   const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(coords, 3).setUsage(T.DynamicDrawUsage));
-  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  g.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, fire ? 4 : 3));
+  if (params) g.setAttribute('motion', new T.Float32BufferAttribute(params, 4));
   g.setIndex(indices);
-  const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
+  const mat = new T.MeshBasicNodeMaterial({ vertexColors: true, side: T.DoubleSide });
+  const clock = uniform(new T.Vector3());
+  mat.positionNode = deform(positionGeometry, clock.x, clock.y, clock.z);
+  const m = new T.Mesh(g, mat);
+  if (fire) {
+    mat.transparent = mat.forceSinglePass = true;
+    mat.depthWrite = false;
+    mat.blending = T.AdditiveBlending;
+    mat.opacity = 0.59;
+    m.renderOrder = 6;
+  }
   m.frustumCulled = false;
   root.add(m);
-  return g.attributes.position;
+  return (t, force, rage) => clock.value.set(t, force, rage);
 }
 // Each blade bends around its anchored root. A moving gust crosses the two banks.
 function meadow(root, random) {
   const points = [],
     rgb = [],
     idx = [],
-    tufts = [];
+    params = [];
   for (const side of [-1, 1])
     for (let i = 0; i < 670; i++) {
       const x = side * (2.6 + random() * 7.8);
@@ -79,6 +93,7 @@ function meadow(root, random) {
       for (let j = 0; j < 5; j++) {
         const f = j < 2 ? 0 : j < 4 ? 0.57 : 1;
         points.push(x + (j === 4 ? 0 : w * (j % 2 ? 1 : -1)), f * tall, z + f * 0.08);
+        params.push(x, z, bend, j < 2 ? 0 : j < 4 ? 0.22 / 0.57 : 1);
         rgb.push(
           ...base
             .clone()
@@ -87,25 +102,30 @@ function meadow(root, random) {
         );
       }
       idx.push(first, first + 1, first + 2, first + 2, first + 1, first + 3, first + 2, first + 3, first + 4);
-      tufts.push({ x, z, tall, bend, first, w });
     }
-  const pos = movingSurface(root, points, rgb, idx);
-  return (t, force) => {
-    for (const { x, z, tall, bend, first, w } of tufts) {
-      const gust = 0.18 + 0.25 * sin(3.4 * t - x * 1.68 + z) + 0.11 * sin(6 * t - 3.4 * x) + 0.32 * force;
-      const dx = tall * (bend + gust);
-      pos.setX(first + 2, x - w + dx * 0.22);
-      pos.setX(first + 3, x + w + dx * 0.22);
-      pos.setXY(first + 4, x + dx, tall * (1 - 0.3 * Math.min(1, Math.abs(bend + gust))));
-    }
-    pos.needsUpdate = true;
-  };
+  return movingSurface(
+    root,
+    points,
+    rgb,
+    idx,
+    (p, t, force) => {
+      const blade = attribute('motion', 'vec4');
+      const gust = wave(t.mul(3.4).sub(blade.x.mul(1.68)).add(blade.y))
+        .mul(0.25)
+        .add(wave(t.mul(6).sub(blade.x.mul(3.4))).mul(0.11))
+        .add(force.mul(0.32))
+        .add(0.18)
+        .add(blade.z);
+      const height = blade.w.greaterThan(0.95).select(p.y.mul(gust.abs().min(1).mul(-0.3).add(1)), p.y);
+      return vec3(p.x.add(p.y.mul(blade.w).mul(gust)), height, p.z);
+    },
+    params,
+  );
 }
 function pennant(root, x, side) {
   const coords = [],
     rgb = [],
-    idx = [],
-    cloth = [];
+    idx = [];
   const nx = 42,
     ny = 24;
   for (let i = 0; i <= nx; i++)
@@ -116,32 +136,36 @@ function pennant(root, x, side) {
       const motif = Math.abs(u - 0.31) * 1.72 + Math.abs(v - 0.5);
       const trim = j === 1 || j === ny - 1 || i === 2 || Math.abs(motif - 0.268) < 0.028 || motif < 0.13;
       const c = new T.Color(trim ? 0xdb9945 : j === 0 || j === ny ? 0x53162a : 0x8d2022);
-      coords.push(0, 0, 0);
+      coords.push(u, v, u - (1 - Math.abs(v - 0.5) * 2) * u ** 5 * 0.29);
       rgb.push(...c.multiplyScalar(0.7 + 0.29 * cos(14 * u + v * 3)).toArray());
-      cloth.push({ u, v, tail: u - (1 - Math.abs(v - 0.5) * 2) * u ** 5 * 0.29 });
       if (i && j) idx.push(k - ny - 2, k - 1, k, k, k - ny - 1, k - ny - 2);
     }
-  const pos = movingSurface(root, coords, rgb, idx);
-  return (t, force) => {
-    for (let i = 0; i < cloth.length; i++) {
-      const { u, v, tail } = cloth[i];
-      const a = t * 5.4 - 10 * u + v * 1.5 + x;
-      pos.setXYZ(
-        i,
-        x + tail * (1.72 + 0.12 * sin(t * 2 + x)),
-        2.99 - v * 0.96 + u * (0.176 * sin(a) + 0.17 * force + 0.1 * sin(2 * t) - 0.29),
-        -5.39 + u * (0.38 * sin(a + 1.55) + 0.131 * cos(2 * a) + side * 0.18),
-      );
-    }
-    pos.needsUpdate = true;
-  };
+  return movingSurface(root, coords, rgb, idx, (p, t, force) => {
+    const u = p.x,
+      v = p.y;
+    const a = t.mul(5.4).sub(u.mul(10)).add(v.mul(1.5)).add(x);
+    const lift = wave(a)
+      .mul(0.176)
+      .add(force.mul(0.17))
+      .add(wave(t.mul(2)).mul(0.1))
+      .sub(0.29);
+    const fold = wave(a.add(1.55))
+      .mul(0.38)
+      .add(cosine(a.mul(2)).mul(0.131))
+      .add(side * 0.18);
+    return vec3(
+      p.z.mul(wave(t.mul(2).add(x)).mul(0.12).add(1.72)).add(x),
+      u.mul(lift).add(2.99).sub(v.mul(0.96)),
+      u.mul(fold).sub(5.39),
+    );
+  });
 }
 // Layered, tapered plumes with a hot base, translucent sides and a curling tip.
 function firelight(root, vents) {
   const idx = [],
     cols = [],
     points = [],
-    rows = [];
+    params = [];
   for (const { x, z, y, r } of vents) {
     for (let k = 0; k < 7; k++) {
       const phi = k * 2.4 + x;
@@ -155,50 +179,56 @@ function firelight(root, vents) {
         for (let j = 0; j < 5; j++) {
           const id = first + j;
           const c = warm.clone().lerp(tip, Math.sqrt(u));
-          points.push(0, 0, 0);
+          points.push(x + dx, y, z + dz);
+          params.push(phi, u, k, j - 2);
           cols.push(c.r, c.g, c.b, Math.sin(j * PI * 0.25) * (0.89 - 0.56 * u) * (1 - u ** 4));
           if (i && j) idx.push(id - 6, id - 1, id, id, id - 5, id - 6);
         }
-        rows.push({ first, x: x + dx, y, z: z + dz, phi, u, r, k });
       }
     }
   }
-  const g = new T.BufferGeometry();
-  const pos = new T.Float32BufferAttribute(points, 3).setUsage(T.DynamicDrawUsage);
-  g.setAttribute('position', pos);
-  g.setAttribute('color', new T.Float32BufferAttribute(cols, 4));
-  g.setIndex(idx);
-  const mat = new T.MeshBasicMaterial({
-    vertexColors: true,
-    depthWrite: false,
-    transparent: true,
-    side: T.DoubleSide,
-    blending: T.AdditiveBlending,
-  });
-  mat.opacity = 0.59;
-  mat.forceSinglePass = true;
-  const obj = new T.Mesh(g, mat);
-  obj.frustumCulled = false;
-  obj.renderOrder = 6;
-  root.add(obj);
-  return (t, force, rage) => {
-    for (const { first, x, y, z, phi, u, r, k } of rows) {
-      const a = phi + t * 6.4 - 8 * u;
-      const h =
-        (0.8 +
-          0.36 * sin(phi * 7) +
-          0.21 * sin(t * 8 + phi) +
-          0.14 * sin(t * 13 + phi * 2) +
-          0.26 * force +
-          0.47 * rage) *
-        r;
-      const w = 0.089 * (1 - u ** 1.3) * r * (1 + 0.34 * sin(a) + 0.16 * sin(2.1 * a));
-      const bend = u * (0.092 * cos(a * 1.59) + 0.17 * sin(a) + 0.14 * sin(3.4 * t + z));
-      for (let j = 0; j < 5; j++)
-        pos.setXYZ(first + j, x + (j - 2) * w + bend, y + 0.021 + h * u, z + 0.083 * u * sin(a + k));
-    }
-    pos.needsUpdate = true;
-  };
+  return movingSurface(
+    root,
+    points,
+    cols,
+    idx,
+    (p, t, force, rage) => {
+      const plume = attribute('motion', 'vec4');
+      const phi = plume.x,
+        u = plume.y;
+      const a = phi.add(t.mul(6.4)).sub(u.mul(8));
+      const h = wave(phi.mul(7))
+        .mul(0.36)
+        .add(0.8)
+        .add(wave(t.mul(8).add(phi)).mul(0.21))
+        .add(wave(t.mul(13).add(phi.mul(2))).mul(0.14))
+        .add(force.mul(0.26))
+        .add(rage.mul(0.47));
+      const w = u
+        .pow(1.3)
+        .oneMinus()
+        .mul(0.089)
+        .mul(
+          wave(a)
+            .mul(0.34)
+            .add(wave(a.mul(2.1)).mul(0.16))
+            .add(1),
+        );
+      const bend = u.mul(
+        cosine(a.mul(1.59))
+          .mul(0.092)
+          .add(wave(a).mul(0.17))
+          .add(wave(t.mul(3.4).add(p.z)).mul(0.14)),
+      );
+      return vec3(
+        p.x.add(plume.w.mul(w)).add(bend),
+        p.y.add(0.021).add(h.mul(u)),
+        p.z.add(u.mul(0.083).mul(wave(a.add(plume.z)))),
+      );
+    },
+    params,
+    true,
+  );
 }
 function column({ drum, gem }, x, z, h, c) {
   for (const [y, r, s, depth, tint] of [
@@ -318,16 +348,10 @@ function lantern(root, soft, x) {
 export class Arena {
   constructor(scene, n, soft, random = Math.random) {
     this.n = n;
-    this.random = random;
     this.root = new T.Group();
     scene.add(this.root);
     this.motion = [];
-    this.puffs = [];
-    this.ripples = [];
-    this.force = 0;
-    this.rage = 0;
-    this.t = 0;
-    this.lastStep = new WeakMap();
+    this.reset(random);
     const root = this.root;
     const add = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
     this.air = instances(
@@ -340,27 +364,6 @@ export class Arena {
     this.dust.renderOrder = 3;
     this.waves = instances(root, new T.RingGeometry(0.96, 1, 48), new T.MeshBasicMaterial(add), 98);
     this.waves.renderOrder = 4;
-    const groundLeaves = n === 0 ? 73 : 0;
-    this.items = Array.from({ length: n === 0 ? 104 : 91 }, (_, i) => ({
-      x: random() * 22 - 11,
-      z: random() * (n === 0 && i >= groundLeaves ? 1.4 : 9.3) - 5.5,
-      y: i < groundLeaves ? 0.019 : random() * 7.6 + 0.021,
-      landed: i < groundLeaves,
-      phase: random() * tau,
-      speed: 0.38 + random() * 0.86,
-      size: 0.04 + random() * 0.063,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      color:
-        n === 1
-          ? 0x6896b1
-          : n === 2
-            ? i % 4
-              ? 0xff7918
-              : 0xffd990
-            : [0xb93413, 0xe56816, 0xffab19, 0x8e2a15][i % 4],
-    }));
     if (n === 0) {
       this.motion.push(meadow(root, random));
       for (const side of [-1, 1]) {
@@ -436,6 +439,37 @@ export class Arena {
       this.motion.push(firelight(root, this.vents));
     }
     this.pools = [this.air, this.dust, this.waves, this.stone].filter(Boolean);
+  }
+  // A revisit reuses the meshes, materials and GPU pipelines. Loose debris,
+  // ripples, impacts and actor references never carry into the next battle.
+  reset(random = Math.random) {
+    const n = this.n;
+    this.random = random;
+    this.puffs = [];
+    this.ripples = [];
+    this.force = this.rage = this.t = 0;
+    this.lastStep = new WeakMap();
+    const groundLeaves = n === 0 ? 73 : 0;
+    this.items = Array.from({ length: n === 0 ? 104 : 91 }, (_, i) => ({
+      x: random() * 22 - 11,
+      z: random() * (n === 0 && i >= groundLeaves ? 1.4 : 9.3) - 5.5,
+      y: i < groundLeaves ? 0.019 : random() * 7.6 + 0.021,
+      landed: i < groundLeaves,
+      phase: random() * tau,
+      speed: 0.38 + random() * 0.86,
+      size: 0.04 + random() * 0.063,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      color:
+        n === 1
+          ? 0x6896b1
+          : n === 2
+            ? i % 4
+              ? 0xff7918
+              : 0xffd990
+            : [0xb93413, 0xe56816, 0xffab19, 0x8e2a15][i % 4],
+    }));
   }
   dispose() {
     disposeGroup(this.root);

@@ -462,7 +462,7 @@ export class Effects {
       w = this.w,
       h = this.h,
       world = this.world;
-    const P = (...args) => world.screen(...args);
+    const P = (x, y, z) => world.screen(x, y, z);
     const m = Math.min(w / 18, h / 10);
     c.clearRect(0, 0, w, h);
     c.save();
@@ -540,21 +540,29 @@ export class Effects {
       if (a.kind === 'hero') {
         const pt = world.models.get(a)?.b.blade;
         if (pt) {
-          const end = pt.localToWorld(world.tmp.set(1.81, 0.154, 0)).toArray(),
+          // The rig was updated for both render passes. Reading the matrix
+          // avoids walking the chain from the root again for each endpoint.
+          const end = world.tmp.set(1.81, 0.154, 0).applyMatrix4(pt.matrixWorld).toArray(),
             e = P(...end);
-          const start = pt.localToWorld(world.tmp.set(0.28, 0.009, 0)).toArray(),
+          const start = world.tmp.set(0.28, 0.009, 0).applyMatrix4(pt.matrixWorld).toArray(),
             s = P(...start);
           // Sample the animated blade in world space. Reproject old samples after each camera shake.
           const tint = tones[a.act?.name] || '#64f7ff';
           if (a.act && game.stop <= 0) this.trail.push({ end, start, t: time, col: tint, move: a.act });
-          this.trail = this.trail.filter((j) => time - j.t < 0.116).slice(-13);
+          while (this.trail.length && (time - this.trail[0].t >= 0.116 || this.trail.length > 13))
+            this.trail.shift();
+          let last;
           for (let i = 1; i < this.trail.length; i++) {
             const prev = this.trail[i - 1],
               sample = this.trail[i];
-            if (prev.move !== sample.move) continue;
+            if (prev.move !== sample.move) {
+              last = null;
+              continue;
+            }
             const k = clamp(1 - (time - prev.t) / 0.116);
-            const u = P(...prev.end),
+            const u = last || P(...prev.end),
               v = P(...sample.end);
+            last = v;
             c.globalAlpha = 0.38 * k;
             c.fillStyle = prev.col;
             c.beginPath();
@@ -714,8 +722,11 @@ export class Effects {
       c.restore();
     }
     this.fx = this.fx.filter((f) => f.t < f.life);
+    let kept = 0;
     for (const p of this.sparks) {
       p.t += dt;
+      if (p.t >= p.life) continue;
+      this.sparks[kept++] = p;
       p.dy -= 19 * dt;
       p.x += p.dx * dt;
       p.y += p.dy * dt;
@@ -728,7 +739,7 @@ export class Effects {
       c.globalAlpha = clamp(1 - p.t / p.life);
       line(c, x, y, x - p.dx * m * 0.028, y + p.dy * m * 0.027, p.w * m, p.col);
     }
-    this.sparks = this.sparks.filter((p) => p.t < p.life);
+    this.sparks.length = kept;
     c.restore();
     if (this.flash > 0.008 || this.red > 0) {
       c.save();
