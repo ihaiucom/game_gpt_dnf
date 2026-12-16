@@ -15,8 +15,10 @@ export function placement(p, listener) {
     cutoff: Math.max(3400, 17200 - distance * 862 + Math.min(0, dz) * 428),
   };
 }
-function decode(context, str) {
-  return context.decodeAudioData(bytesFromBase64(str).buffer);
+async function decode(context, source) {
+  // Hosted audio is fetched on demand. Only the offline edition embeds Base64.
+  const bytes = typeof source === 'function' ? await source() : bytesFromBase64(source).buffer;
+  return context.decodeAudioData(bytes);
 }
 export class Sound {
   constructor(tracks = [], reel = null, movement = null) {

@@ -11,6 +11,11 @@ const V = (x, y, z) => new T.Vector3(x, y, z),
   sin = Math.sin,
   cos = Math.cos;
 const cache = new Map();
+// The web build can prepare the same geometry between paints while art downloads.
+export function prepareActor(kind) {
+  if (!cache.has(kind)) cache.set(kind, sculpt(kind));
+  return cache.get(kind);
+}
 export async function loadActors({ models, binary }) {
   if (!globalThis.DecompressionStream) return;
   const compressed = new Blob([bytesFromBase64(binary)]);
@@ -526,8 +531,7 @@ export function sculpt(kind) {
   return { geometry, joints };
 }
 export function createActor(kind, ghost = false) {
-  if (!cache.has(kind)) cache.set(kind, sculpt(kind));
-  const { geometry, joints } = cache.get(kind);
+  const { geometry, joints } = prepareActor(kind);
   const mat = ghost
     ? new T.MeshBasicMaterial({
         color: 0x26baf5,

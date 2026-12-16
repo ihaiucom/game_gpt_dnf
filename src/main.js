@@ -1,6 +1,6 @@
 import { Gallery } from './gallery.js';
 import { World } from './scene.js';
-import { loadActors } from './actors.js';
+import { loadActors, prepareActor } from './actors.js';
 import { bytesFromBase64 } from './binary.js';
 import { Effects } from './effects.js';
 import { Sound } from './audio.js';
@@ -34,9 +34,8 @@ function save() {
   } catch {}
 }
 const world = new World($('world')),
-  fx = new Effects($('fx'), world),
-  audio = new Sound([wind, tides, umbra], reel, movement);
-audio.set(prefs);
+  fx = new Effects($('fx'), world);
+let audio;
 let battle = null,
   ready = false,
   panel = '',
@@ -75,11 +74,10 @@ let stick = null,
   H = 0;
 // Keep large embedded PNGs out of CSS custom properties, which have a size limit.
 function artURL(data) {
+  if (!data.startsWith('data:')) return 'url("' + data + '")';
   const bytes = bytesFromBase64(data.slice(data.indexOf(',') + 1));
   return 'url("' + URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) + '")';
 }
-game.style.setProperty('--cover', artURL(cover));
-game.style.setProperty('--icons', artURL(icons));
 for (let i = 0; i < 43; i++) {
   const a = document.createElement('i');
   a.style.cssText =
@@ -215,6 +213,7 @@ function switchControls() {
   save();
 }
 function click() {
+  if (!audio) return;
   audio.init();
   audio.event('ui');
 }
@@ -462,7 +461,13 @@ function reward() {
 }
 function finish(win) {
   const rank =
-    battle.taken < 350 && battle.elapsed < 110 ? 'SS' : battle.taken < 920 ? 'S' : battle.taken < 1700 ? 'A' : 'B';
+    battle.taken < 350 && battle.elapsed < 110
+      ? 'SS'
+      : battle.taken < 920
+        ? 'S'
+        : battle.taken < 1700
+          ? 'A'
+          : 'B';
   if (win) {
     const k = 'best' + prefs.mode;
     if (!saved[k] || saved[k].score < battle.score) {
@@ -613,7 +618,9 @@ function updateUI(dt) {
   label($('place'), battle.training ? '修炼场' : '0' + (battle.stage + 1) + '　' + stages[battle.stage]);
   label(
     $('wave'),
-    (battle.training ? '自由练习' : boss ? '首领战' : '第 ' + (battle.wave + 1) + ' / 3 波') + '　' + duration(),
+    (battle.training ? '自由练习' : boss ? '首领战' : '第 ' + (battle.wave + 1) + ' / 3 波') +
+      '　' +
+      duration(),
   );
   let behind = false;
   if (prefs.touch) {
@@ -732,26 +739,43 @@ function prepareTitle() {
   };
   requestIdleCallback(next);
 }
-async function boot() {
-  try {
-    const init = world.init([court, crypt, forge]);
-    const rigs =
-      typeof __RIGS__ === 'undefined'
-        ? null
-        : loadActors(__RIGS__).catch((error) => console.warn('模型解压失败，改用实时生成', error));
-    await Promise.all([init, rigs]);
-    ready = true;
-    resize();
-    $('gpu').textContent = world.backend + '　/　1.4.0';
-    $('start').textContent = '开始征战';
-    $('models').disabled = $('start').disabled = $('train').disabled = false;
-    requestAnimationFrame(loop);
-    requestAnimationFrame(prepareTitle);
-  } catch (error) {
+export async function prepareModels(progress) {
+  const kinds = ['guard', 'hero', 'rogue', 'dummy', 'knight', 'mage', 'boss'];
+  for (const [i, kind] of kinds.entries()) {
+    await new Promise(requestAnimationFrame);
+    prepareActor(kind);
+    progress((i + 1) / kinds.length);
+  }
+}
+export async function boot(art, sounds, rigs) {
+  game.style.setProperty('--cover', artURL(art.keyart));
+  game.style.setProperty('--icons', artURL(art.icons));
+  audio = new Sound([sounds.wind, sounds.tides, sounds.umbra], sounds.foley, sounds.movement);
+  audio.set(prefs);
+  await Promise.all([world.init([art.court, art.crypt, art.forge]), rigs]);
+  ready = true;
+  resize();
+  $('gpu').textContent = world.backend + '　/　1.5.0';
+  $('start').textContent = '开始征战';
+  $('models').disabled = $('start').disabled = $('train').disabled = false;
+  requestAnimationFrame(loop);
+  requestAnimationFrame(prepareTitle);
+}
+
+// The hosted entry point calls boot after its progress screen loads external art.
+if (typeof __WEB__ === 'undefined') {
+  const rigs =
+    typeof __RIGS__ === 'undefined'
+      ? null
+      : loadActors(__RIGS__).catch((error) => console.warn('模型解压失败，改用实时生成', error));
+  boot(
+    { keyart: cover, icons, court, crypt, forge },
+    { wind, tides, umbra, foley: reel, movement },
+    rigs,
+  ).catch((error) => {
     console.error(error);
     $('start').textContent = '图形设备不可用';
     $('record').textContent = '请在新版 Chrome 或 Edge 中启用硬件加速后刷新。';
     $('gpu').textContent = String(error).slice(0, 120);
-  }
+  });
 }
-boot();

@@ -106,7 +106,15 @@ export class World {
     this.gpu.shadowMap.type = T.PCFShadowMap;
     const loader = new T.TextureLoader();
     const [maps] = await Promise.all([
-      Promise.all(backgrounds.map((url) => loader.loadAsync(url))),
+      Promise.all(
+        backgrounds.map((source) => {
+          if (typeof source === 'string') return loader.loadAsync(source);
+          // The hosted loader already downloaded and decoded this image.
+          const texture = new T.Texture(source);
+          texture.needsUpdate = true;
+          return texture;
+        }),
+      ),
       this.gpu.init(),
     ]);
     for (const m of maps) {
@@ -319,7 +327,10 @@ export class World {
     this.framing += (clamp(framing, 1.042, 1.152) - this.framing) * (1 - Math.exp(-dt * 5.4));
     this.camera(
       this.focus + sinWave(t * 171) * shake + kick * this.axis * 0.77,
-      this.depthFocus + sinWave(t * 211 + 1) * shake * 0.58 - kick * this.pitch - this.shake * 0.093 * this.landing,
+      this.depthFocus +
+        sinWave(t * 211 + 1) * shake * 0.58 -
+        kick * this.pitch -
+        this.shake * 0.093 * this.landing,
       this.framing + this.zoom * this.shake,
     );
     // Project chest and head extents. An oversized shoulder can cover the player

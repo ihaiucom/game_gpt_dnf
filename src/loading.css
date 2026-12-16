@@ -1,0 +1,109 @@
+/* Draw the title before the engine arrives, with the same fit as resize(). */
+#game {
+  width: min(100vmax, 240vmin);
+  height: min(100vmin, 73.5294vmax);
+  --cover: url('__PREVIEW__');
+}
+@media (orientation: portrait) {
+  #game {
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
+#loading ~ #homeActions,
+#loading ~ #homeTools,
+#loading ~ #gpu {
+  display: none;
+}
+#loading {
+  position: absolute;
+  top: 64%;
+  left: 9%;
+  width: 29%;
+  text-align: center;
+  color: var(--cream);
+  text-shadow:
+    0 1px 4px #000,
+    0 2px 12px #070c1a;
+  font-size: max(12px, 2.16cqh);
+  font-weight: 500;
+}
+.loadText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45em;
+  margin-bottom: 1.5cqh;
+}
+#loadStatus {
+  color: #fff2d7;
+  letter-spacing: 0.1em;
+}
+#percent {
+  font:
+    italic 600 1.36em Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+#loadTrack {
+  height: max(5px, 0.85cqh);
+  padding: 1px;
+  box-shadow:
+    0 0 0 1px #dea356b5,
+    0 2px 6px 2px #060710;
+  background: #0c0d1a;
+  position: relative;
+}
+#loadTrack::before,
+#loadTrack::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 1.15cqh;
+  height: 1.15cqh;
+  background: #dc9d53;
+  border: 1px solid #fff1bc;
+  transform: translate(-50%, -50%) rotate(45deg);
+  z-index: 1;
+}
+#loadTrack::before {
+  left: 0;
+}
+#loadTrack::after {
+  left: 100%;
+}
+#loadFill {
+  height: 100%;
+  width: 0;
+  position: relative;
+  background: linear-gradient(90deg, #b97433, #ffc579 70%, #fff9d9);
+  box-shadow: 0 0 1.3cqh #ff9c38aa;
+  transition: width 120ms ease-out;
+}
+#loadFill::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translate(50%, -50%);
+  width: 2px;
+  height: 1.85cqh;
+  background: #fffdde;
+  box-shadow:
+    0 0 1cqh 0.28cqh #ffd278,
+    0 0 2.8cqh 0.5cqh #ff792b;
+}
+#loadError {
+  margin: 2cqh -2cqw 1.3cqh;
+  color: #ffefd9;
+  letter-spacing: 0.04em;
+}
+#retry {
+  min-width: 0;
+  font-size: 1em;
+  padding: 1.15cqh 4cqh;
+}
+@media (prefers-reduced-motion: reduce) {
+  #loadFill {
+    transition: none;
+  }
+}
