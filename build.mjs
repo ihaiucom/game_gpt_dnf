@@ -1,0 +1,22 @@
+import { build } from 'esbuild';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+const file = (name) => readFile(name, 'utf8');
+const bundle = await build({
+  entryPoints: ['src/main.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  target: 'es2022',
+  write: false,
+  loader: { '.png': 'dataurl' },
+});
+const css = await file('src/style.css');
+const js =
+  '/*! ' +
+  (await file('node_modules/three/LICENSE')) +
+  ' */\n' +
+  bundle.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script');
+const html = (await file('src/shell.html')).replace('__STYLE__', () => css).replace('__SCRIPT__', () => js);
+await mkdir('dist', { recursive: true });
+await writeFile('dist/index.html', html);
+console.log('Built dist/index.html', (Buffer.byteLength(html) / 1048576).toFixed(1), 'MiB');

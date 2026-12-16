@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#090e1a">
+<link rel="icon" href="data:,">
+<title>烬誓 · 黑日之章 | ECLIPSE</title>
+<style>__STYLE__</style>
+</head>
+<body>
+<main id="game">
+<div id="field">
+ <canvas id="world"></canvas><canvas id="fx"></canvas>
+ <div class="shade"></div>
+ <section id="hud">
+  <div id="identity">
+   <div id="portrait"></div>
+   <div id="readout">
+    <div id="name">凛 <span> 逐日剑士</span></div>
+    <div class="bar hp"><i id="hplag"></i><b id="health"></b><small id="hptext"></small></div>
+    <div class="bar sp"><b id="energy"></b><small id="sptext"></small></div>
+   </div>
+  </div>
+  <div id="boss" hidden><strong>蚀日王 · 阿斯铎</strong><span id="phase"></span><div class="bar"><b id="blood"></b></div><div class="bar"><b id="poise"></b></div></div>
+  <div id="progress"><div><strong id="place"></strong><small id="wave"></small></div><button id="pause" aria-label="暂停" class="round">Ⅱ</button></div>
+  <div id="combo"><strong id="count"></strong><span>连击</span><small id="style"></small><i id="life"></i></div>
+  <div id="notice"></div><div id="hint"></div>
+  <div id="cutin" hidden><strong>日 蚀</strong><small>终 式　／　E C L I P S E</small></div>
+  <div id="joystick"><div id="stick"></div></div>
+  <div id="skills"></div>
+  <div id="quest"></div>
+ </section>
+</div>
+<section id="home">
+ <div id="ash"></div>
+ <div class="brand">
+  <div class="sigil"><i></i></div>
+  <h1>烬誓</h1>
+  <div class="english">ECLIPSE</div>
+  <div class="chapter">黑日之章</div>
+ </div>
+ <div id="homeActions">
+  <div class="difficulty"><button id="lower" aria-label="降低难度">‹</button><div>难度　<strong id="mode"></strong></div><button id="higher" aria-label="提高难度">›</button></div>
+  <button class="gold" id="start" disabled>正在准备</button>
+  <div class="subrow"><button id="train">修炼场</button><span>◆</span><button id="manual">操作指南</button></div>
+  <div id="record"></div>
+ </div>
+ <div id="homeTools">
+  <button id="controls"></button><button id="options" aria-label="游戏设置">⚙</button><button id="full" aria-label="全屏">⛶</button>
+ </div>
+ <small id="gpu"></small>
+</section>
+<div id="modal" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="title">
+ <small id="kicker"></small><h2 id="title"></h2><div id="interior"></div><div id="actions"></div>
+</div></div>
+</main>
+<script>__SCRIPT__</script>
+</body></html>

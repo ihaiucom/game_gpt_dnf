@@ -1,0 +1,937 @@
+{
+  "collected": "2026-12-16",
+  "scope": "PC DNF 与 Project OVERKILL 战斗研究，限本地参考。素材权利属于各自权利方。",
+  "sources": {
+    "cn-s": {
+      "name": "腾讯 · 男鬼剑士技能定制",
+      "page": "https://dnf.qq.com/cp/a20250612vp/page.html?roleType=gjsNan"
+    },
+    "cn-f": {
+      "name": "腾讯 · 女格斗家技能定制",
+      "page": "https://dnf.qq.com/cp/a20250612vp/page.html?roleType=gdjNv"
+    },
+    "cn-g": {
+      "name": "腾讯 · 男神枪手技能定制",
+      "page": "https://dnf.qq.com/cp/a20250612vp/page.html?roleType=sqsNan"
+    },
+    "kr-movies": {
+      "name": "Nexon · 韩服游戏介绍",
+      "page": "https://df.nexon.com/pg/aboutdnf"
+    },
+    "steam": {
+      "name": "Neople · Steam 商店截图",
+      "page": "https://store.steampowered.com/app/495910/Dungeon_Fighter_Online/"
+    },
+    "kr-keys": {
+      "name": "韩服指南 · 操作",
+      "page": "https://df.nexon.com/guide?no=1296"
+    },
+    "kr-state": {
+      "name": "韩服指南 · 战斗系统",
+      "page": "https://df.nexon.com/guide?no=1179"
+    },
+    "kr-see": {
+      "name": "韩服指南 · 战斗可见性",
+      "page": "https://df.nexon.com/guide?no=1428"
+    },
+    "kr-chain": {
+      "name": "韩服指南 · 技能链",
+      "page": "https://df.nexon.com/guide?no=1525"
+    },
+    "global-back": {
+      "name": "Neople · 后跳强化",
+      "page": "https://www.dfoneople.com/news/updates/2979/Character/Character-System"
+    },
+    "global-warning": {
+      "name": "Neople · 危险区轮廓",
+      "page": "https://www.dfoneople.com/news/updates/4796/Other-Changes"
+    },
+    "global-chain": {
+      "name": "Neople · 技能链与指令",
+      "page": "https://www.dfoneople.com/news/updates/4890/Character-and-Systems/Character"
+    },
+    "global-arena": {
+      "name": "Neople · 决斗场第二赛季",
+      "page": "https://www.dfoneople.com/news/updates/622/Arena-System/Arena-Season-2-Changes"
+    },
+    "global-monsters": {
+      "name": "Neople · 怪物分布和霸体调整",
+      "page": "https://www.dfoneople.com/news/updates/3129/Dungeon-Play-Improvement"
+    },
+    "global-trial": {
+      "name": "Neople · 试用与技能界面",
+      "page": "https://www.dfoneople.com/news/updates/4388/Character"
+    },
+    "global-attacks": {
+      "name": "Neople · 多段数与速度调整",
+      "page": "https://www.dfoneople.com/news/updates/4649/Character"
+    },
+    "gstar": {
+      "name": "游民星空 · G-Star 2024 实机截图",
+      "page": "https://www.gamersky.com/news/202411/1846005.shtml"
+    },
+    "bili": {
+      "name": "大奔爱玩游戏 · （DNF2）地下城与勇士overkill新副本新职业演示",
+      "page": "https://www.bilibili.com/video/BV11vjZzaEU6/"
+    },
+    "gematsu": {
+      "name": "Gematsu · G-Star 2024 两段演示",
+      "page": "https://www.gematsu.com/2024/11/project-overkill-g-star-2024-gameplay"
+    }
+  },
+  "timeline": {
+    "bvid": "BV11vjZzaEU6",
+    "seconds": 145,
+    "source": "bili",
+    "file": "T1",
+    "columns": 10,
+    "tile": [
+      480,
+      270
+    ],
+    "moments": [
+      {
+        "at": 0,
+        "title": "宽场群怪与蓝色弧光"
+      },
+      {
+        "at": 5,
+        "title": "横向突进和亮色轨迹"
+      },
+      {
+        "at": 10,
+        "title": "前后排与暗色路径"
+      },
+      {
+        "at": 15,
+        "title": "明亮场地的密集目标"
+      },
+      {
+        "at": 20,
+        "title": "狭窄木桥和前景遮挡"
+      },
+      {
+        "at": 25,
+        "title": "巨型对手与脚底弧线"
+      },
+      {
+        "at": 30,
+        "title": "黑白演出转场"
+      },
+      {
+        "at": 35,
+        "title": "暗色轨迹与受击位置"
+      },
+      {
+        "at": 40,
+        "title": "环形场地和右侧火光"
+      },
+      {
+        "at": 45,
+        "title": "左右间距与场边留白"
+      },
+      {
+        "at": 50,
+        "title": "外沿火焰和可见地面"
+      },
+      {
+        "at": 55,
+        "title": "空中亮点与地面角色"
+      },
+      {
+        "at": 60,
+        "title": "贴身环扫和范围读数"
+      },
+      {
+        "at": 65,
+        "title": "石台中轴与纵深"
+      },
+      {
+        "at": 70,
+        "title": "暗场转场"
+      },
+      {
+        "at": 75,
+        "title": "暗场与剪影"
+      },
+      {
+        "at": 80,
+        "title": "圆形地纹与左右分离"
+      },
+      {
+        "at": 85,
+        "title": "中心与右边缘的距离"
+      },
+      {
+        "at": 90,
+        "title": "斜向红色轨迹"
+      },
+      {
+        "at": 95,
+        "title": "竖向爆发的地面中心"
+      },
+      {
+        "at": 100,
+        "title": "交叉光束指向中心"
+      },
+      {
+        "at": 105,
+        "title": "明暗过渡"
+      },
+      {
+        "at": 110,
+        "title": "近景与紫色效果"
+      },
+      {
+        "at": 115,
+        "title": "高亮冲击演出"
+      },
+      {
+        "at": 120,
+        "title": "两侧红色与中央地面"
+      },
+      {
+        "at": 125,
+        "title": "窄桥与远端目标"
+      },
+      {
+        "at": 130,
+        "title": "角色特写"
+      },
+      {
+        "at": 135,
+        "title": "暗色地面上的受击数字"
+      },
+      {
+        "at": 140,
+        "title": "分散的火焰与落点"
+      }
+    ]
+  },
+  "assets": [
+    {
+      "id": "S01",
+      "title": "剑魂 · 拔刀斩",
+      "group": "单招",
+      "path": "dnf/skills/01-draw-slash.mp4",
+      "note": "横向弧光扫过后，敌人仍有受击闪光。对照 1.75 秒的倒地姿态。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E5%89%91%E9%AD%82/%E6%8B%94%E5%88%80%E6%96%A9.mp4",
+      "bytes": 5115449,
+      "sha256": "66c8ecbeac4b84ccbfcec0a7ac0f1e62cd7dd6c8c39e2bd39c4dcadf12227ecc",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 242,
+      "seconds": 4.033,
+      "cue": 0.75,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S02",
+      "title": "剑魂 · 猛龙断空斩",
+      "group": "单招",
+      "path": "dnf/skills/02-dragon-dash.mp4",
+      "note": "看第一次穿身后的相对位置，再看 1.67 秒的回身和 2.22 秒的倒地。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E5%89%91%E9%AD%82/%E7%8C%9B%E9%BE%99%E6%96%AD%E7%A9%BA%E6%96%A9.mp4",
+      "bytes": 7867298,
+      "sha256": "b2bdbf21610ec3ddfcc3b06e9746ae6ff87c9155c46c0d7848a69ee737c6a6a7",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 372,
+      "seconds": 6.2,
+      "cue": 1.12,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S03",
+      "title": "剑魂 · 幻影剑舞",
+      "group": "单招",
+      "path": "dnf/skills/03-sword-dance.mp4",
+      "note": "连续的近身弧光集中在身前，约 1.9 秒出现向前延伸的末段。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E5%89%91%E9%AD%82/%E5%B9%BB%E5%BD%B1%E5%89%91%E8%88%9E.mp4",
+      "bytes": 7708099,
+      "sha256": "009ca31582d1994e916e29aa90de1741eaeb978967c80a083d11370245654692",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 364,
+      "seconds": 6.067,
+      "cue": 1.13,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S04",
+      "title": "狂战士 · 嗜魂封魔斩",
+      "group": "单招",
+      "path": "dnf/skills/04-vortex.mp4",
+      "note": "目标靠近角色后再被斩离。用木地板作参照，比较 0.4、1.2 和 2.0 秒。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E7%8B%82%E6%88%98/%E5%97%9C%E9%AD%82%E5%B0%81%E9%AD%94%E6%96%A9.mp4",
+      "bytes": 8018983,
+      "sha256": "cd5b0dedb5f798b1e0c909002a537bfa9cb2d65852292afdfab8fca8feae5346",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 379,
+      "seconds": 6.317,
+      "cue": 1.18,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S05",
+      "title": "狂战士 · 崩山裂地斩",
+      "group": "单招",
+      "path": "dnf/skills/05-eruption.mp4",
+      "note": "先看地面裂纹，再看 2.65 秒的喷发。角色落地和范围效果分开读。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E7%8B%82%E6%88%98/%E5%B4%A9%E5%B1%B1%E8%A3%82%E5%9C%B0%E6%96%A9.mp4",
+      "bytes": 11157902,
+      "sha256": "828bc39a371512366fde5dd178985e2e73c26e096a12324e2fcd9c7f73654678",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 508,
+      "seconds": 8.467,
+      "cue": 1.58,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S06",
+      "title": "阿修罗 · 爆炎波动剑",
+      "group": "单招",
+      "path": "dnf/skills/06-fire-wave.mp4",
+      "note": "看横向距离和爆发高度。约 2.4 秒地面效果仍在，角色已回到站姿。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E9%98%BF%E4%BF%AE%E7%BD%97/%E7%88%86%E7%82%8E%E6%B3%A2%E5%8A%A8%E5%89%91.mp4",
+      "bytes": 6976535,
+      "sha256": "0a0cb740375bd9dd1a75d8039164929ecbcc0354a73e3c1a2ca7f18068295139",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 327,
+      "seconds": 5.45,
+      "cue": 1.7,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S07",
+      "title": "女散打 · 升龙拳",
+      "group": "单招",
+      "path": "dnf/skills/07-rising-fist.mp4",
+      "note": "以脚下阴影区分离地和纵深位移，比较 1.45 秒的落点与 2.03 秒的倒地。",
+      "source": "cn-f",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E5%A5%B3%E6%A0%BC%E6%96%97/%E6%95%A3%E6%89%93/%E5%8D%87%E9%BE%99%E6%8B%B3.mp4",
+      "bytes": 5920098,
+      "sha256": "9d929bc10017dce4391cc7b9432cf7aa72d257603df130c9d7568a1f86c6c894",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 279,
+      "seconds": 4.65,
+      "cue": 0.88,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S08",
+      "title": "女散打 · 寸拳",
+      "group": "单招",
+      "path": "dnf/skills/08-short-punch.mp4",
+      "note": "出拳时亮点很集中，随后目标倒地。适合观察短促单击的视觉重心。",
+      "source": "cn-f",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E5%A5%B3%E6%A0%BC%E6%96%97/%E6%95%A3%E6%89%93/%E5%AF%B8%E6%8B%B3.mp4",
+      "bytes": 5830769,
+      "sha256": "b55e59525aea8674335026755863313cbab38b05689390727e2d0d39a2f94c05",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 262,
+      "seconds": 4.367,
+      "cue": 0.82,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S09",
+      "title": "女散打 · 闪电之舞",
+      "group": "单招",
+      "path": "dnf/skills/09-lightning-dance.mp4",
+      "note": "以目标为中心，观察多次命中闪光如何换方向。2.33 秒附近双方重新分开。",
+      "source": "cn-f",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E5%A5%B3%E6%A0%BC%E6%96%97/%E6%95%A3%E6%89%93/%E9%97%AA%E7%94%B5%E4%B9%8B%E8%88%9E.mp4",
+      "bytes": 6817357,
+      "sha256": "c462601d90059f3a03ea3208c92b729b7340437310c24702cdbeb328eb91cdbb",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 322,
+      "seconds": 5.367,
+      "cue": 1.0,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S10",
+      "title": "女柔道 · 螺旋彗星落",
+      "group": "单招",
+      "path": "dnf/skills/10-spiral-throw.mp4",
+      "note": "依次观察贴身、旋转腾空、约 3 秒落地和分离。重点看两人的相对位置。",
+      "source": "cn-f",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E5%A5%B3%E6%A0%BC%E6%96%97/%E6%9F%94%E9%81%93/%E8%9E%BA%E6%97%8B%E5%BD%97%E6%98%9F%E8%90%BD.mp4",
+      "bytes": 9626212,
+      "sha256": "6c0bfbd336cc6f4b7d2f4b7e220a3469f430a861585bcfe510c6d2d6b71b4d2d",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 455,
+      "seconds": 7.583,
+      "cue": 2.37,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S11",
+      "title": "男漫游 · 移动射击",
+      "group": "单招",
+      "path": "dnf/skills/11-moving-shot.mp4",
+      "note": "从 3.9 秒看到 10.4 秒。以目标和地板作参照，分辨移动、朝向与连续命中。",
+      "source": "cn-g",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E6%9E%AA%E6%89%8B/%E7%94%B7%E6%BC%AB%E6%B8%B8/%E7%A7%BB%E5%8A%A8%E5%B0%84%E5%87%BB.mp4",
+      "bytes": 10354877,
+      "sha256": "be346a6da716485c4b789bfe1c11be9d788bf23f68fa1a4de683a206abd96d8f",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 1255,
+      "seconds": 20.917,
+      "cue": 3.92,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S12",
+      "title": "剑魂 · 猛龙过江",
+      "group": "技能定制",
+      "path": "dnf/skills/12-dragon-vp1.mp4",
+      "note": "猛龙断空斩定制一。看旋风扩大后角色与残留特效各自的位置。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E5%89%91%E9%AD%82/%E7%8C%9B%E9%BE%99%E6%96%AD%E7%A9%BA%E6%96%A91.mp4",
+      "bytes": 9624055,
+      "sha256": "caa2ec9f78e98d3ca07028f5a06a1b74dccad0352468cab4d6a2d97a0ec6cde2",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 455,
+      "seconds": 7.583,
+      "cue": 2.37,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S13",
+      "title": "剑魂 · 闪龙破空",
+      "group": "技能定制",
+      "path": "dnf/skills/13-dragon-vp2.mp4",
+      "note": "猛龙断空斩定制二。比较单次突进后的停点和 1.5 秒左右的目标位置。",
+      "source": "cn-s",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E7%94%B7%E9%AC%BC%E5%89%91/%E5%89%91%E9%AD%82/%E7%8C%9B%E9%BE%99%E6%96%AD%E7%A9%BA%E6%96%A92.mp4",
+      "bytes": 6225981,
+      "sha256": "7da3d120d6a606f9651ea6b34e15a10cfb2fe83c1aa0c5da8d571c38d0a4b159",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 294,
+      "seconds": 4.9,
+      "cue": 0.92,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S14",
+      "title": "女散打 · 升龙破",
+      "group": "技能定制",
+      "path": "dnf/skills/14-rising-vp1.mp4",
+      "note": "升龙拳定制一。人物在风压之上，注意高点、脚下阴影和下落位置。",
+      "source": "cn-f",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E5%A5%B3%E6%A0%BC%E6%96%97/%E6%95%A3%E6%89%93/%E5%8D%87%E9%BE%99%E6%8B%B31.mp4",
+      "bytes": 5911232,
+      "sha256": "fbd6ac6476df5a4a8c3b8f64efc82817007cd9c09c638cbb8884d7c0d4fa7ae0",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 276,
+      "seconds": 4.6,
+      "cue": 0.86,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "S15",
+      "title": "女散打 · 飓风拳套",
+      "group": "技能定制",
+      "path": "dnf/skills/15-rising-vp2.mp4",
+      "note": "升龙拳定制二。角色留在地面，上升的光效与原招腾空形成对照。",
+      "source": "cn-f",
+      "url": "https://skillvideo.cdn.dnf.qq.com/%E5%A5%B3%E6%A0%BC%E6%96%97/%E6%95%A3%E6%89%93/%E5%8D%87%E9%BE%99%E6%8B%B32.mp4",
+      "bytes": 6372956,
+      "sha256": "cabf7c521f1f3f5692f4a038ab10d66b07b8a23fb07cd276629136ee115c981a",
+      "kind": "video",
+      "fps": 60.0,
+      "frames": 301,
+      "seconds": 5.017,
+      "cue": 1.11,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "K1",
+      "title": "剑魔 · 清群与演出",
+      "group": "实战与演出",
+      "path": "dnf/dungeons/01-demon-slayer.mp4",
+      "note": "从 5.4 秒的多人同屏看到 9.7 秒的全屏演出，比较普通连段与大招占屏面积。",
+      "source": "kr-movies",
+      "url": "https://cdn.df.nexon.com/img/gameinfo/pc/video/section3_1.mp4",
+      "bytes": 40831316,
+      "sha256": "24815fbb382a2ecd14c2730b27c95ffe17c956da94c8df2a5b09155abb60f3e8",
+      "kind": "video",
+      "fps": 29.97003,
+      "frames": 520,
+      "seconds": 17.351,
+      "cue": 5.4,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "K2",
+      "title": "蓝拳 · 近身连打",
+      "group": "实战与演出",
+      "path": "dnf/dungeons/02-monk.mp4",
+      "note": "观察群怪聚集时拳击光斑的高度，再看 10.4 秒左右单体前的蓝色残影。",
+      "source": "kr-movies",
+      "url": "https://cdn.df.nexon.com/img/gameinfo/pc/video/section3_2.mp4",
+      "bytes": 23304245,
+      "sha256": "6f42cb601daf7d8cf59f20d109f38c18b15c7d8d89ae988ec0e56b2e08ae44ce",
+      "kind": "video",
+      "fps": 29.97003,
+      "frames": 553,
+      "seconds": 18.452,
+      "cue": 3.44,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "K3",
+      "title": "特工 · 快速换位",
+      "group": "实战与演出",
+      "path": "dnf/dungeons/03-agent.mp4",
+      "note": "比较 5.3 和 7.5 秒人物在大型目标两侧的位置。背景不动时更容易看清换边。",
+      "source": "kr-movies",
+      "url": "https://cdn.df.nexon.com/img/gameinfo/pc/video/section3_4.mp4",
+      "bytes": 19733891,
+      "sha256": "8d668306f6587bd8cf7464c31b0ef2ac332e9d9978e0eeaa47c59b479c178ca9",
+      "kind": "video",
+      "fps": 29.97003,
+      "frames": 514,
+      "seconds": 17.15,
+      "cue": 5.34,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "K4",
+      "title": "副本 · 巨型敌人入场",
+      "group": "实战与演出",
+      "path": "dnf/dungeons/04-boss-dragon.mp4",
+      "note": "从 5 秒的完整战场，到约 9 秒的近景，再到 13 秒的火焰和屏障。留意 HUD 的切换。",
+      "source": "kr-movies",
+      "url": "https://cdn.df.nexon.com/img/gameinfo/pc/video/section4_1.mp4",
+      "bytes": 20794757,
+      "sha256": "48139e02c9757fa1c974df4efed8996d50b0f1cdaa216ba57a3c8bca23736797",
+      "kind": "video",
+      "fps": 24.0,
+      "frames": 393,
+      "seconds": 16.375,
+      "cue": 5.08,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "K5",
+      "title": "副本 · 区域与屏障",
+      "group": "实战与演出",
+      "path": "dnf/dungeons/05-boss-zone.mp4",
+      "note": "观察紫色中心、外圈与黄色球形屏障的关系，7.6 秒后再看画面遮挡。",
+      "source": "kr-movies",
+      "url": "https://cdn.df.nexon.com/img/gameinfo/pc/video/section4_2.mp4",
+      "bytes": 16087998,
+      "sha256": "f6a369fb0e01c9dd8e2440db81d5078650c3d95349426f9cf9d476f33bfe3729",
+      "kind": "video",
+      "fps": 24.0,
+      "frames": 324,
+      "seconds": 13.5,
+      "cue": 5.88,
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "F01",
+      "title": "地下城键位",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/keyboard.jpg",
+      "note": "方向键与普攻、跳跃、指令键、两排快捷栏的空间分布。",
+      "source": "kr-keys",
+      "url": "https://bbscdn.df.nexon.com/data6/editor_img/201407/T1D4353d710a1e4da0/1406603425_1XLT453d710a1e5185.jpg",
+      "bytes": 104861,
+      "sha256": "7d9e1bbd37f2ba037051bd57caab9aee9cac669247770dae1b5c008d4bbd2d6f",
+      "kind": "image",
+      "width": 770,
+      "height": 296
+    },
+    {
+      "id": "F02",
+      "title": "技能中后跳",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/backstep-skill.gif",
+      "note": "从攻击动作转入后撤。比较角色脚底和地板纹理。",
+      "source": "global-back",
+      "url": "https://static.dfoneople.com/publish/bbs_data_st1_neople/images/pds/322ebe3753/00_Backstep1.gif",
+      "bytes": 1605583,
+      "sha256": "d25835ffbd46ed7919029341df24b200dadd9e6b369e86576c8a5d1e26649313",
+      "kind": "animation",
+      "frames": 84,
+      "seconds": 4.47,
+      "width": 620,
+      "height": 431
+    },
+    {
+      "id": "F03",
+      "title": "受击后跳",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/backstep-hit.gif",
+      "note": "在对手接触后观察脱离方向。与主动取消的触发条件分开。",
+      "source": "global-back",
+      "url": "https://static.dfoneople.com/publish/bbs_data_st1_neople/images/pds/db1eda8a1e/00_Backstep2.gif",
+      "bytes": 1706783,
+      "sha256": "c9699be960f4be693c552c83a147c3cd9ab59974fb0ba36f16910fcdfba4c520",
+      "kind": "animation",
+      "frames": 105,
+      "seconds": 5.61,
+      "width": 620,
+      "height": 431
+    },
+    {
+      "id": "F04",
+      "title": "无敌 · 白边",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/invulnerable.png",
+      "note": "观察白色轮廓出现时人物姿势及其与环境的反差。",
+      "source": "kr-state",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202210/163326_63563fc61fb88.png",
+      "bytes": 274213,
+      "sha256": "8aa3ef25d7c2cd2591130d71450a9a50da786d7b7ae887bd30f152d038175fd9",
+      "kind": "animation",
+      "frames": 36,
+      "seconds": 2.16,
+      "width": 240,
+      "height": 220
+    },
+    {
+      "id": "F05",
+      "title": "霸体 · 红边",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/armor.png",
+      "note": "对照白边无敌。保留动作和免受命中是不同的判断。",
+      "source": "kr-state",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202210/155836_6356379cb4c0b.png",
+      "bytes": 264563,
+      "sha256": "89031678b0244b377a4143bc3a3c37d37586ec473044b8db7288c2230a101105",
+      "kind": "animation",
+      "frames": 36,
+      "seconds": 2.16,
+      "width": 240,
+      "height": 220
+    },
+    {
+      "id": "F06",
+      "title": "无敌 · 生命球反馈",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/invulnerable-hp.gif",
+      "note": "人物被遮挡时，界面仍能传达状态。",
+      "source": "kr-state",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202412/4f54dd09-162d-3396-a198-a4c56fb57011.gif",
+      "bytes": 439170,
+      "sha256": "43b3c67277ed7ee124fe8213c9843280d964da052009bf603f16537ef8e9e2ac",
+      "kind": "animation",
+      "frames": 180,
+      "seconds": 5.4,
+      "width": 108,
+      "height": 82
+    },
+    {
+      "id": "F07",
+      "title": "韧性与点火条",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/stagger.png",
+      "note": "观察上下两条进度及旁边的倍率读数。",
+      "source": "kr-state",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202412/f56df49f-2664-98b1-6783-33ef6ebfbec6.png",
+      "bytes": 536514,
+      "sha256": "66809f43735f7e69a5db270a15e3e3505323bb632c6aa7f12e82e0d3ebff8f07",
+      "kind": "animation",
+      "frames": 401,
+      "seconds": 17.73,
+      "width": 215,
+      "height": 23
+    },
+    {
+      "id": "F08",
+      "title": "破招倍率提示",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/counter.png",
+      "note": "官方示例中的局部图标，倍率会受环境影响。",
+      "source": "kr-state",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202412/9756147d-4ffc-a2d2-f33a-1562527c9462.png",
+      "bytes": 1364,
+      "sha256": "9822eb4963ee922af50dce3657f8fc1b52dd06f56a302448b88bb3a1866bf3a2",
+      "kind": "image",
+      "width": 52,
+      "height": 16
+    },
+    {
+      "id": "F09",
+      "title": "遮挡时的角色剪影",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/silhouette.png",
+      "note": "巨型敌人身前、身后的同一角色对比。",
+      "source": "kr-see",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202405/20dc9763-6ec8-d313-7803-0ece66049647.png",
+      "bytes": 121541,
+      "sha256": "6e33cc50ed8323672bab72bbc3d5a68b9a0a54d9309539ff84a75f04a48a2778",
+      "kind": "image",
+      "width": 476,
+      "height": 269
+    },
+    {
+      "id": "F10",
+      "title": "预警轮廓 · 关闭",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/warning-before.jpg",
+      "note": "看爆炸和黑烟遮住了多少内圈。",
+      "source": "global-warning",
+      "url": "https://static.dfoneople.com/publish/bbs_data_st1_neople/images/pds/1c011f83a0/2026_04_14_10_10_591.jpg",
+      "bytes": 13050,
+      "sha256": "2095d9704f9f6a5af27af1dccf29a6e749a84c823a9e12e2b35cfb522c12d70f",
+      "kind": "image",
+      "width": 395,
+      "height": 226
+    },
+    {
+      "id": "F11",
+      "title": "预警轮廓 · 开启",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/warning-after.jpg",
+      "note": "内圈穿过爆炸区，仍可判断两条边界。",
+      "source": "global-warning",
+      "url": "https://static.dfoneople.com/publish/bbs_data_st1_neople/images/pds/1c011f83a0/2026_04_14_10_10_592.jpg",
+      "bytes": 15150,
+      "sha256": "561aedb34b5d197efc08c811fbeb3bee6b64f8e2fcd887e72c1193d9ca1bf23f",
+      "kind": "image",
+      "width": 434,
+      "height": 248
+    },
+    {
+      "id": "F12",
+      "title": "技能链 · 配置",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/chain-ui.png",
+      "note": "观察同一快捷键下的槽位与顺序。",
+      "source": "kr-chain",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202603/6f169e0f-a9b1-7c4f-bf28-bc52c5d6c5e5.png",
+      "bytes": 595715,
+      "sha256": "a21df36591ad65946603059b097d057a90b5b772e804990f4c728503a7b767da",
+      "kind": "image",
+      "width": 1168,
+      "height": 776
+    },
+    {
+      "id": "F13",
+      "title": "技能链 · 实战",
+      "group": "操作与反馈",
+      "path": "dnf/feedback/chain-action.gif",
+      "note": "观察底部图标随连续施放而改变。可和普通的手动连段分别研究。",
+      "source": "kr-chain",
+      "url": "https://bbscdn.df.nexon.com/data6/commu/202603/e2805efa-117a-c19e-898d-9c0e82faf477.gif",
+      "bytes": 8021900,
+      "sha256": "4580a4f4257e8bf38da52b1027e41c0de9a0b51649b90df6afa958d9f8dbe96d",
+      "kind": "animation",
+      "frames": 178,
+      "seconds": 3.97,
+      "width": 800,
+      "height": 600
+    },
+    {
+      "id": "P1",
+      "title": "交叉预警和环形范围",
+      "group": "端游场景",
+      "path": "dnf/screens/boss-warning.jpg",
+      "note": "读图顺序可从脚底开始，再找最近的空隙。注意场地边缘、Boss 血条和右上角小地图。",
+      "source": "steam",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/5f90726c9da7b526f95caa75d2ef57d0e2038439/ss_5f90726c9da7b526f95caa75d2ef57d0e2038439.1920x1080.jpg?t=1785840765",
+      "bytes": 232134,
+      "sha256": "07b99bfded87720bd14313edb85b0bd0f6825a105acccd6ded91126a62fbcf26",
+      "kind": "image",
+      "width": 1200,
+      "height": 675
+    },
+    {
+      "id": "P2",
+      "title": "小怪分布与技能插画",
+      "group": "端游场景",
+      "path": "dnf/screens/mob-field.jpg",
+      "note": "小怪脚底不完全共线。右下插画与地面目标圈争用画面，适合检查遮挡。",
+      "source": "steam",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/5c8f2f9315150ed14f90c90aff08e131bb1fb5be/ss_5c8f2f9315150ed14f90c90aff08e131bb1fb5be.1920x1080.jpg?t=1785840765",
+      "bytes": 470696,
+      "sha256": "269e48b11912974b3b9d7f224afaaa869fe19c44494c21988e4cf1947c5b563f",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "P3",
+      "title": "多段命中与光效方向",
+      "group": "端游场景",
+      "path": "dnf/screens/impact.jpg",
+      "note": "蓝白线条交错时，以两侧留出的环境和目标轮廓辨认方向。",
+      "source": "steam",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/c4cd46a176dff87e35cf0806f1bb8ca5b146a384/ss_c4cd46a176dff87e35cf0806f1bb8ca5b146a384.1920x1080.jpg?t=1785840765",
+      "bytes": 569283,
+      "sha256": "a4ddfce194facb19eb3a6bcc56e5c9f06a7ed6d65c01a7825d3c1c230892d49c",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "P4",
+      "title": "爆发与顶栏",
+      "group": "端游场景",
+      "path": "dnf/screens/burst.jpg",
+      "note": "大范围放射效果覆盖画面，左上生命信息仍可辨认。",
+      "source": "steam",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/eb6ffbf9e671defda347b1046d6dbf0843fcb38b/ss_eb6ffbf9e671defda347b1046d6dbf0843fcb38b.1920x1080.jpg?t=1785840765",
+      "bytes": 265031,
+      "sha256": "7b490a66d575f5722df4084df6a6e9310c27566f878c0f2ddb7c5ca6b545bcbc",
+      "kind": "image",
+      "width": 1200,
+      "height": 674
+    },
+    {
+      "id": "P5",
+      "title": "多人站位",
+      "group": "端游场景",
+      "path": "dnf/screens/formation.jpg",
+      "note": "地面下的圆形纹样呈椭圆，能辅助判断前后排。此图用于构图参考。",
+      "source": "steam",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/ac22afe145db87818074d46bd9919a2f2361b0bf/ss_ac22afe145db87818074d46bd9919a2f2361b0bf.1920x1080.jpg?t=1785840765",
+      "bytes": 755719,
+      "sha256": "5a6b3be921a5550bae778efbe60eaf570bd075f998db3d6cccf67a0c55da3465",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "P6",
+      "title": "对话状态的场地分层",
+      "group": "端游场景",
+      "path": "dnf/screens/room.jpg",
+      "note": "进入战斗前的视距、前后景亮度与下方对话栏，按过场图看待。",
+      "source": "steam",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/0792963e51e0345004c4ef2efc19abc23a1399e5/ss_0792963e51e0345004c4ef2efc19abc23a1399e5.1920x1080.jpg?t=1785840765",
+      "bytes": 368251,
+      "sha256": "f5286e436e5703333678452668af86cce7d53b5471bcc4445f4039068baa17ad",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "O1",
+      "title": "群怪 · 斜俯视",
+      "group": "OVERKILL",
+      "path": "overkill/screens/mob-hit.jpg",
+      "note": "人物集中在中段，伤害数字向上堆叠。看底栏和左右留白。",
+      "source": "gstar",
+      "url": "https://img1.gamersky.com/upimg/pic/2024/11/15/origin_202411151714038518.jpg",
+      "bytes": 278959,
+      "sha256": "b8a7a593338e876efcac2ee05e4977aa0b9f5d7d83b1661e9fa4853aad7ab6b6",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "O2",
+      "title": "护罩 · 圆形投影",
+      "group": "OVERKILL",
+      "path": "overkill/screens/dome.jpg",
+      "note": "半透明弧顶与地面接触圈的外形不同。优先辨认脚下的边界。",
+      "source": "gstar",
+      "url": "https://img1.gamersky.com/upimg/pic/2024/11/15/origin_202411151714048311.jpg",
+      "bytes": 275712,
+      "sha256": "9085b80e64605698a70913255df6fcb98561a1a1475a9205023ab0f03e896789",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "O3",
+      "title": "巨型敌人 · 贴身",
+      "group": "OVERKILL",
+      "path": "overkill/screens/boss-close.jpg",
+      "note": "玩家站在大体型敌人的前方，脚下蓝圈、头顶血条和左侧连击分区显示。",
+      "source": "gstar",
+      "url": "https://img1.gamersky.com/upimg/pic/2024/11/15/origin_202411151714044101.jpg",
+      "bytes": 153483,
+      "sha256": "cfd9659c55786e7e9fe9104b93169e699d6bc69a1e65e9f8119f09010154e3e5",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "O4",
+      "title": "巨型敌人 · 拉开",
+      "group": "OVERKILL",
+      "path": "overkill/screens/boss-gap.jpg",
+      "note": "双方沿画面对角分开，近侧和远侧的火光把可用地面框在中部。",
+      "source": "gstar",
+      "url": "https://img1.gamersky.com/upimg/pic/2024/11/15/origin_202411151714059979.jpg",
+      "bytes": 183771,
+      "sha256": "2fd0437b1de62102e51c717f0e70127c5469aa657d1c65ea5c8f78c982f026fc",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "O5",
+      "title": "过场 · 对话镜头",
+      "group": "OVERKILL",
+      "path": "overkill/screens/dialogue.jpg",
+      "note": "近距离低视点突出角色和远景。与可操作镜头分开比较。",
+      "source": "gstar",
+      "url": "https://img1.gamersky.com/upimg/pic/2024/11/15/origin_202411151714024235.jpg",
+      "bytes": 233020,
+      "sha256": "93274b3698b6c882206efeb5afe3c7eb272b7d6a46dcff5ebb56e28e0d87171c",
+      "kind": "image",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "T1",
+      "title": "B 站 · 时间轴预览图",
+      "group": "OVERKILL",
+      "path": "overkill/BV11vjZzaEU6-preview.jpg",
+      "note": "原站进度条缩略图合集。仅前 29 格有内容，每格 480 × 270。请在图册按时间查看。",
+      "source": "bili",
+      "url": "https://bimp.hdslb.com/videoshotpvhdboss/30184375934_gpldwb-0001.jpg",
+      "bytes": 268908,
+      "sha256": "38b18556c2130e98526ec3ecb982ad0054bab8ac8518d706cd361aa2ad9f3a8b",
+      "kind": "image",
+      "width": 4800,
+      "height": 2700
+    }
+  ]
+}

@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战斗参考库 · DNF / OVERKILL</title>
+<style>
+:root{color-scheme:dark;--bg:#101316;--ink:#f2f2ee;--soft:#a4afb8;--line:#343b42;--gold:#ffcb7e;--panel:#191e24;--sky:#94deed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1400px,95%);margin:auto;padding:28px 0 60px}
+header,.bar,.flex,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3.4vw,36px);letter-spacing:-1px;line-height:1.3}
+h2{font-size:23px;line-height:1.45}small,.code,time,output{font:13px/1.6 Consolas,monospace;font-variant-numeric:tabular-nums}
+small,.dim,footer{color:var(--soft)}small{letter-spacing:.08em}small b,.code{color:var(--gold)}
+a{color:var(--sky);text-decoration:none}a:hover{text-decoration:underline}button,select,input,.tab{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:6px 12px}
+button,.tab,select{cursor:pointer}button:hover,.tab:hover,select:hover{border-color:var(--gold);text-decoration:none}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+nav{margin:18px 0}nav button{background:transparent;border-color:transparent}button[aria-pressed=true]{background:var(--gold);color:#121212;font-weight:600}
+#find{margin-left:auto;max-width:100%;width:200px}
+.work{display:grid;grid-template-columns:minmax(250px,26%) minmax(0,1fr);gap:22px;align-items:start}
+#items{max-height:clamp(450px,72vh,900px);overflow:auto;scrollbar-width:thin;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:38px 1fr auto;align-items:center;text-align:left;width:100%;line-height:1.5;padding:14px 10px;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:14px;gap:3px}
+.item:hover{background:var(--panel)}.item[aria-current=true]{background:#342c21;box-shadow:inset 3px 0 var(--gold);color:var(--gold)}
+.item small{font-size:11px;text-align:right;letter-spacing:0}
+figure{margin:0}.stage{display:grid;place-items:center;aspect-ratio:16/9;background:#07090b;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px}
+video{width:100%;height:100%;position:absolute;inset:0}.stage img{max-width:100%;max-height:100%;position:absolute;object-fit:contain}
+.stage img.small{width:min(78%,510px);image-rendering:pixelated}.stage #tile{width:min(100%,760px);aspect-ratio:16/9;background-size:1000% 1000%;background-repeat:no-repeat}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.controls output{margin-left:auto;color:var(--gold)}.controls button,.controls select{padding:5px 10px}input[type=checkbox]{accent-color:var(--gold)}
+figcaption{padding:16px 0 0}figcaption p{margin:6px 0 13px;color:#d4dbe1;max-width:72ch}
+#meta,.links{font-size:13px}.links{display:flex;flex-wrap:wrap;gap:10px 20px}
+#related{margin-top:12px;font-size:13px}#related:empty{display:none}
+section{margin-top:34px;border-top:1px solid var(--line);padding-top:22px}
+#strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:18px 12px;margin-top:14px}
+#strip a{display:block;font-size:14px;color:var(--ink)}#strip a:hover{color:var(--sky)}
+.thumb{display:block;aspect-ratio:16/9;background-size:1000% 1000%;border-radius:4px;position:relative;margin-bottom:4px}
+time{position:absolute;bottom:4px;left:5px;padding:0 5px;background:#000c;color:#fff;border-radius:3px}
+footer{margin-top:28px;font-size:13px}.dim{font-size:14px}.primary{color:var(--gold)}[hidden]{display:none!important}
+@media(max-width:820px){.work{grid-template-columns:1fr;gap:12px}#items{max-height:186px;grid-row:2}.item{padding:10px}nav{gap:5px}nav button{padding:5px 9px}#find{margin-left:0;flex:1;min-width:140px}#strip{grid-template-columns:repeat(2,minmax(0,1fr))}figcaption{padding-top:8px}main{padding-top:16px}h2{font-size:20px}.controls{gap:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><small><b>DNF</b> &nbsp;/&nbsp; PROJECT OVERKILL &nbsp; · &nbsp; 2026.12.16</small><h1>战斗参考库</h1></div>
+<div class="flex"><span class="dim">20 段视频　7 张动图　18 张静态图</span><a class="tab" href="#timeline">3D 时间轴 ↓</a></div>
+</header>
+<nav aria-label="筛选素材" id="filters"><input id="find" type="search" placeholder="搜索技能或观察点" aria-label="搜索素材"></nav>
+<div class="work">
+<div id="items" role="navigation" aria-label="本地素材"></div>
+<figure>
+<div class="stage">
+<video id="player" controls playsinline preload="metadata" loop hidden></video>
+<img id="still" alt="" hidden>
+<div id="tile" role="img" aria-label="原片的时间轴预览" hidden></div>
+<p id="err" hidden>无法播放，请使用下方链接在本地播放器中打开。</p>
+</div>
+<div class="controls" id="controls" hidden>
+<button id="back" title="倒退约一帧">−1 帧</button><button id="forward" title="前进约一帧">+1 帧</button>
+<button id="cue" class="primary">观察点</button><button id="begin">回到开头</button>
+<select id="speed" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option><option value="1.5">1.5 ×</option></select>
+<label><input type="checkbox" id="loop" checked> 循环</label><output id="stamp"></output>
+</div>
+<figcaption>
+<div class="bar"><h2 id="caption"></h2><span id="meta" class="dim"></span></div>
+<p id="note"></p>
+<div class="links"><a id="original" target="_blank" rel="noopener">打开本地原件 ↗</a><a id="source" target="_blank" rel="noopener noreferrer"></a></div>
+<div class="flex" id="related"></div>
+</figcaption>
+</figure>
+</div>
+<section id="timeline">
+<div class="bar"><h2>OVERKILL · 新副本与新职业</h2><a id="online" target="_blank" rel="noopener noreferrer">在 B 站观看原片 ↗</a></div>
+<p class="dim">大奔爱玩游戏　·　02:25　·　每 5 秒一张站内预览。点击缩略图可联网跳到原片相应时间附近。</p>
+<div id="strip"></div>
+</section>
+<footer>本地图册仅供动作研究。时间指向演示画面，帧步进按视频帧率估算。原片和官方来源需联网。素材权利归各自权利方。　<a href="sources.json">来源与文件校验清单</a></footer>
+</main>
+<script>
+'use strict';
+const data={
+ "collected": "2026-12-16",
+ "scope": "PC DNF 与 Project OVERKILL 战斗研究，限本地参考。素材权利属于各自权利方。",
+ "sources": {
+  "cn-s": {
+   "name": "腾讯 · 男鬼剑士技能定制",
+   "page": "https://dnf.qq.com/cp/a20250612vp/page.html?roleType=gjsNan"
+  },
+  "cn-f": {
+   "name": "腾讯 · 女格斗家技能定制",
+   "page": "https://dnf.qq.com/cp/a20250612vp/page.html?roleType=gdjNv"
+  },
+  "cn-g": {
+   "name": "腾讯 · 男神枪手技能定制",
+   "page": "https://dnf.qq.com/cp/a20250612vp/page.html?roleType=sqsNan"
+  },
+  "kr-movies": {
+   "name": "Nexon · 韩服游戏介绍",
+   "page": "https://df.nexon.com/pg/aboutdnf"
+  },
+  "steam": {
+   "name": "Neople · Steam 商店截图",
+   "page": "https://store.steampowered.com/app/495910/Dungeon_Fighter_Online/"
+  },
+  "kr-keys": {
+   "name": "韩服指南 · 操作",
+   "page": "https://df.nexon.com/guide?no=1296"
+  },
+  "kr-state": {
+   "name": "韩服指南 · 战斗系统",
+   "page": "https://df.nexon.com/guide?no=1179"
+  },
+  "kr-see": {
+   "name": "韩服指南 · 战斗可见性",
+   "page": "https://df.nexon.com/guide?no=1428"
+  },
+  "kr-chain": {
+   "name": "韩服指南 · 技能链",
+   "page": "https://df.nexon.com/guide?no=1525"
+  },
+  "global-back": {
+   "name": "Neople · 后跳强化",
+   "page": "https://www.dfoneople.com/news/updates/2979/Character/Character-System"
+  },
+  "global-warning": {
+   "name": "Neople · 危险区轮廓",
+   "page": "https://www.dfoneople.com/news/updates/4796/Other-Changes"
+  },
+  "global-chain": {
+   "name": "Neople · 技能链与指令",
+   "page": "https://www.dfoneople.com/news/updates/4890/Character-and-Systems/Character"
+  },
+  "global-arena": {
+   "name": "Neople · 决斗场第二赛季",
+   "page": "https://www.dfoneople.com/news/updates/622/Arena-System/Arena-Season-2-Changes"
+  },
+  "global-monsters": {
+   "name": "Neople · 怪物分布和霸体调整",
+   "page": "https://www.dfoneople.com/news/updates/3129/Dungeon-Play-Improvement"
+  },
+  "global-trial": {
+   "name": "Neople · 试用与技能界面",
+   "page": "https://www.dfoneople.com/news/updates/4388/Character"
+  },
+  "global-attacks": {
+   "name": "Neople · 多段数与速度调整",
+   "page": "https://www.dfoneople.com/news/updates/4649/Character"
+  },
+  "gstar": {
+   "name": "游民星空 · G-Star 2024 实机截图",
+   "page": "https://www.gamersky.com/news/202411/1846005.shtml"
+  },
+  "bili": {
+   "name": "大奔爱玩游戏 · （DNF2）地下城与勇士overkill新副本新职业演示",
+   "page": "https://www.bilibili.com/video/BV11vjZzaEU6/"
+  },
+  "gematsu": {
+   "name": "Gematsu · G-Star 2024 两段演示",
+   "page": "https://www.gematsu.com/2024/11/project-overkill-g-star-2024-gameplay"
+  }
+ },
+ "timeline": {
+  "bvid": "BV11vjZzaEU6",
+  "seconds": 145,
+  "source": "bili",
+  "file": "T1",
+  "columns": 10,
+  "tile": [
+   480,
+   270
+  ],
+  "moments": [
+   {
+    "at": 0,
+    "title": "宽场群怪与蓝色弧光"
+   },
+   {
+    "at": 5,
+    "title": "横向突进和亮色轨迹"
+   },
+   {
+    "at": 10,
+    "title": "前后排与暗色路径"
+   },
+   {
+    "at": 15,
+    "title": "明亮场地的密集目标"
+   },
+   {
+    "at": 20,
+    "title": "狭窄木桥和前景遮挡"
+   },
+   {
+    "at": 25,
+    "title": "巨型对手与脚底弧线"
+   },
+   {
+    "at": 30,
+    "title": "黑白演出转场"
+   },
+   {
+    "at": 35,
+    "title": "暗色轨迹与受击位置"
+   },
+   {
+    "at": 40,
+    "title": "环形场地和右侧火光"
+   },
+   {
+    "at": 45,
+    "title": "左右间距与场边留白"
+   },
+   {
+    "at": 50,
+    "title": "外沿火焰和可见地面"
+   },
+   {
+    "at": 55,
+    "title": "空中亮点与地面角色"
+   },
+   {
+    "at": 60,
+    "title": "贴身环扫和范围读数"
+   },
+   {
+    "at": 65,
+    "title": "石台中轴与纵深"
+   },
+   {
+    "at": 70,
+    "title": "暗场转场"
+   },
+   {
+    "at": 75,
+    "title": "暗场与剪影"
+   },
+   {
+    "at": 80,
+    "title": "圆形地纹与左右分离"
+   },
+   {
+    "at": 85,
+    "title": "中心与右边缘的距离"
+   },
+   {
+    "at": 90,
+    "title": "斜向红色轨迹"
+   },
+   {
+    "at": 95,
+    "title": "竖向爆发的地面中心"
+   },
+   {
+    "at": 100,
+    "title": "交叉光束指向中心"
+   },
+   {
+    "at": 105,
+    "title": "明暗过渡"
+   },
+   {
+    "at": 110,
+    "title": "近景与紫色效果"
+   },
+   {
+    "at": 115,
+    "title": "高亮冲击演出"
+   },
+   {
+    "at": 120,
+    "title": "两侧红色与中央地面"
+   },
+   {
+    "at": 125,
+    "title": "窄桥与远端目标"
+   },
+   {
+    "at": 130,
+    "title": "角色特写"
+   },
+   {
+    "at": 135,
+    "title": "暗色地面上的受击数字"
+   },
+   {
+    "at": 140,
+    "title": "分散的火焰与落点"
+   }
+  ]
+ },
+ "assets": [
+  {
+   "id": "S01",
+   "title": "剑魂 · 拔刀斩",
+   "group": "单招",
+   "path": "dnf/skills/01-draw-slash.mp4",
+   "note": "横向弧光扫过后，敌人仍有受击闪光。对照 1.75 秒的倒地姿态。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 242,
+   "seconds": 4.033,
+   "cue": 0.75,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S02",
+   "title": "剑魂 · 猛龙断空斩",
+   "group": "单招",
+   "path": "dnf/skills/02-dragon-dash.mp4",
+   "note": "看第一次穿身后的相对位置，再看 1.67 秒的回身和 2.22 秒的倒地。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 372,
+   "seconds": 6.2,
+   "cue": 1.12,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S03",
+   "title": "剑魂 · 幻影剑舞",
+   "group": "单招",
+   "path": "dnf/skills/03-sword-dance.mp4",
+   "note": "连续的近身弧光集中在身前，约 1.9 秒出现向前延伸的末段。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 364,
+   "seconds": 6.067,
+   "cue": 1.13,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S04",
+   "title": "狂战士 · 嗜魂封魔斩",
+   "group": "单招",
+   "path": "dnf/skills/04-vortex.mp4",
+   "note": "目标靠近角色后再被斩离。用木地板作参照，比较 0.4、1.2 和 2.0 秒。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 379,
+   "seconds": 6.317,
+   "cue": 1.18,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S05",
+   "title": "狂战士 · 崩山裂地斩",
+   "group": "单招",
+   "path": "dnf/skills/05-eruption.mp4",
+   "note": "先看地面裂纹，再看 2.65 秒的喷发。角色落地和范围效果分开读。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 508,
+   "seconds": 8.467,
+   "cue": 1.58,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S06",
+   "title": "阿修罗 · 爆炎波动剑",
+   "group": "单招",
+   "path": "dnf/skills/06-fire-wave.mp4",
+   "note": "看横向距离和爆发高度。约 2.4 秒地面效果仍在，角色已回到站姿。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 327,
+   "seconds": 5.45,
+   "cue": 1.7,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S07",
+   "title": "女散打 · 升龙拳",
+   "group": "单招",
+   "path": "dnf/skills/07-rising-fist.mp4",
+   "note": "以脚下阴影区分离地和纵深位移，比较 1.45 秒的落点与 2.03 秒的倒地。",
+   "source": "cn-f",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 279,
+   "seconds": 4.65,
+   "cue": 0.88,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S08",
+   "title": "女散打 · 寸拳",
+   "group": "单招",
+   "path": "dnf/skills/08-short-punch.mp4",
+   "note": "出拳时亮点很集中，随后目标倒地。适合观察短促单击的视觉重心。",
+   "source": "cn-f",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 262,
+   "seconds": 4.367,
+   "cue": 0.82,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S09",
+   "title": "女散打 · 闪电之舞",
+   "group": "单招",
+   "path": "dnf/skills/09-lightning-dance.mp4",
+   "note": "以目标为中心，观察多次命中闪光如何换方向。2.33 秒附近双方重新分开。",
+   "source": "cn-f",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 322,
+   "seconds": 5.367,
+   "cue": 1.0,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S10",
+   "title": "女柔道 · 螺旋彗星落",
+   "group": "单招",
+   "path": "dnf/skills/10-spiral-throw.mp4",
+   "note": "依次观察贴身、旋转腾空、约 3 秒落地和分离。重点看两人的相对位置。",
+   "source": "cn-f",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 455,
+   "seconds": 7.583,
+   "cue": 2.37,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S11",
+   "title": "男漫游 · 移动射击",
+   "group": "单招",
+   "path": "dnf/skills/11-moving-shot.mp4",
+   "note": "从 3.9 秒看到 10.4 秒。以目标和地板作参照，分辨移动、朝向与连续命中。",
+   "source": "cn-g",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 1255,
+   "seconds": 20.917,
+   "cue": 3.92,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S12",
+   "title": "剑魂 · 猛龙过江",
+   "group": "技能定制",
+   "path": "dnf/skills/12-dragon-vp1.mp4",
+   "note": "猛龙断空斩定制一。看旋风扩大后角色与残留特效各自的位置。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 455,
+   "seconds": 7.583,
+   "cue": 2.37,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S13",
+   "title": "剑魂 · 闪龙破空",
+   "group": "技能定制",
+   "path": "dnf/skills/13-dragon-vp2.mp4",
+   "note": "猛龙断空斩定制二。比较单次突进后的停点和 1.5 秒左右的目标位置。",
+   "source": "cn-s",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 294,
+   "seconds": 4.9,
+   "cue": 0.92,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S14",
+   "title": "女散打 · 升龙破",
+   "group": "技能定制",
+   "path": "dnf/skills/14-rising-vp1.mp4",
+   "note": "升龙拳定制一。人物在风压之上，注意高点、脚下阴影和下落位置。",
+   "source": "cn-f",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 276,
+   "seconds": 4.6,
+   "cue": 0.86,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "S15",
+   "title": "女散打 · 飓风拳套",
+   "group": "技能定制",
+   "path": "dnf/skills/15-rising-vp2.mp4",
+   "note": "升龙拳定制二。角色留在地面，上升的光效与原招腾空形成对照。",
+   "source": "cn-f",
+   "kind": "video",
+   "fps": 60.0,
+   "frames": 301,
+   "seconds": 5.017,
+   "cue": 1.11,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "K1",
+   "title": "剑魔 · 清群与演出",
+   "group": "实战与演出",
+   "path": "dnf/dungeons/01-demon-slayer.mp4",
+   "note": "从 5.4 秒的多人同屏看到 9.7 秒的全屏演出，比较普通连段与大招占屏面积。",
+   "source": "kr-movies",
+   "kind": "video",
+   "fps": 29.97003,
+   "frames": 520,
+   "seconds": 17.351,
+   "cue": 5.4,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "K2",
+   "title": "蓝拳 · 近身连打",
+   "group": "实战与演出",
+   "path": "dnf/dungeons/02-monk.mp4",
+   "note": "观察群怪聚集时拳击光斑的高度，再看 10.4 秒左右单体前的蓝色残影。",
+   "source": "kr-movies",
+   "kind": "video",
+   "fps": 29.97003,
+   "frames": 553,
+   "seconds": 18.452,
+   "cue": 3.44,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "K3",
+   "title": "特工 · 快速换位",
+   "group": "实战与演出",
+   "path": "dnf/dungeons/03-agent.mp4",
+   "note": "比较 5.3 和 7.5 秒人物在大型目标两侧的位置。背景不动时更容易看清换边。",
+   "source": "kr-movies",
+   "kind": "video",
+   "fps": 29.97003,
+   "frames": 514,
+   "seconds": 17.15,
+   "cue": 5.34,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "K4",
+   "title": "副本 · 巨型敌人入场",
+   "group": "实战与演出",
+   "path": "dnf/dungeons/04-boss-dragon.mp4",
+   "note": "从 5 秒的完整战场，到约 9 秒的近景，再到 13 秒的火焰和屏障。留意 HUD 的切换。",
+   "source": "kr-movies",
+   "kind": "video",
+   "fps": 24.0,
+   "frames": 393,
+   "seconds": 16.375,
+   "cue": 5.08,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "K5",
+   "title": "副本 · 区域与屏障",
+   "group": "实战与演出",
+   "path": "dnf/dungeons/05-boss-zone.mp4",
+   "note": "观察紫色中心、外圈与黄色球形屏障的关系，7.6 秒后再看画面遮挡。",
+   "source": "kr-movies",
+   "kind": "video",
+   "fps": 24.0,
+   "frames": 324,
+   "seconds": 13.5,
+   "cue": 5.88,
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "F01",
+   "title": "地下城键位",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/keyboard.jpg",
+   "note": "方向键与普攻、跳跃、指令键、两排快捷栏的空间分布。",
+   "source": "kr-keys",
+   "kind": "image",
+   "width": 770,
+   "height": 296
+  },
+  {
+   "id": "F02",
+   "title": "技能中后跳",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/backstep-skill.gif",
+   "note": "从攻击动作转入后撤。比较角色脚底和地板纹理。",
+   "source": "global-back",
+   "kind": "animation",
+   "frames": 84,
+   "seconds": 4.47,
+   "width": 620,
+   "height": 431
+  },
+  {
+   "id": "F03",
+   "title": "受击后跳",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/backstep-hit.gif",
+   "note": "在对手接触后观察脱离方向。与主动取消的触发条件分开。",
+   "source": "global-back",
+   "kind": "animation",
+   "frames": 105,
+   "seconds": 5.61,
+   "width": 620,
+   "height": 431
+  },
+  {
+   "id": "F04",
+   "title": "无敌 · 白边",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/invulnerable.png",
+   "note": "观察白色轮廓出现时人物姿势及其与环境的反差。",
+   "source": "kr-state",
+   "kind": "animation",
+   "frames": 36,
+   "seconds": 2.16,
+   "width": 240,
+   "height": 220
+  },
+  {
+   "id": "F05",
+   "title": "霸体 · 红边",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/armor.png",
+   "note": "对照白边无敌。保留动作和免受命中是不同的判断。",
+   "source": "kr-state",
+   "kind": "animation",
+   "frames": 36,
+   "seconds": 2.16,
+   "width": 240,
+   "height": 220
+  },
+  {
+   "id": "F06",
+   "title": "无敌 · 生命球反馈",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/invulnerable-hp.gif",
+   "note": "人物被遮挡时，界面仍能传达状态。",
+   "source": "kr-state",
+   "kind": "animation",
+   "frames": 180,
+   "seconds": 5.4,
+   "width": 108,
+   "height": 82
+  },
+  {
+   "id": "F07",
+   "title": "韧性与点火条",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/stagger.png",
+   "note": "观察上下两条进度及旁边的倍率读数。",
+   "source": "kr-state",
+   "kind": "animation",
+   "frames": 401,
+   "seconds": 17.73,
+   "width": 215,
+   "height": 23
+  },
+  {
+   "id": "F08",
+   "title": "破招倍率提示",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/counter.png",
+   "note": "官方示例中的局部图标，倍率会受环境影响。",
+   "source": "kr-state",
+   "kind": "image",
+   "width": 52,
+   "height": 16
+  },
+  {
+   "id": "F09",
+   "title": "遮挡时的角色剪影",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/silhouette.png",
+   "note": "巨型敌人身前、身后的同一角色对比。",
+   "source": "kr-see",
+   "kind": "image",
+   "width": 476,
+   "height": 269
+  },
+  {
+   "id": "F10",
+   "title": "预警轮廓 · 关闭",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/warning-before.jpg",
+   "note": "看爆炸和黑烟遮住了多少内圈。",
+   "source": "global-warning",
+   "kind": "image",
+   "width": 395,
+   "height": 226
+  },
+  {
+   "id": "F11",
+   "title": "预警轮廓 · 开启",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/warning-after.jpg",
+   "note": "内圈穿过爆炸区，仍可判断两条边界。",
+   "source": "global-warning",
+   "kind": "image",
+   "width": 434,
+   "height": 248
+  },
+  {
+   "id": "F12",
+   "title": "技能链 · 配置",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/chain-ui.png",
+   "note": "观察同一快捷键下的槽位与顺序。",
+   "source": "kr-chain",
+   "kind": "image",
+   "width": 1168,
+   "height": 776
+  },
+  {
+   "id": "F13",
+   "title": "技能链 · 实战",
+   "group": "操作与反馈",
+   "path": "dnf/feedback/chain-action.gif",
+   "note": "观察底部图标随连续施放而改变。可和普通的手动连段分别研究。",
+   "source": "kr-chain",
+   "kind": "animation",
+   "frames": 178,
+   "seconds": 3.97,
+   "width": 800,
+   "height": 600
+  },
+  {
+   "id": "P1",
+   "title": "交叉预警和环形范围",
+   "group": "端游场景",
+   "path": "dnf/screens/boss-warning.jpg",
+   "note": "读图顺序可从脚底开始，再找最近的空隙。注意场地边缘、Boss 血条和右上角小地图。",
+   "source": "steam",
+   "kind": "image",
+   "width": 1200,
+   "height": 675
+  },
+  {
+   "id": "P2",
+   "title": "小怪分布与技能插画",
+   "group": "端游场景",
+   "path": "dnf/screens/mob-field.jpg",
+   "note": "小怪脚底不完全共线。右下插画与地面目标圈争用画面，适合检查遮挡。",
+   "source": "steam",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "P3",
+   "title": "多段命中与光效方向",
+   "group": "端游场景",
+   "path": "dnf/screens/impact.jpg",
+   "note": "蓝白线条交错时，以两侧留出的环境和目标轮廓辨认方向。",
+   "source": "steam",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "P4",
+   "title": "爆发与顶栏",
+   "group": "端游场景",
+   "path": "dnf/screens/burst.jpg",
+   "note": "大范围放射效果覆盖画面，左上生命信息仍可辨认。",
+   "source": "steam",
+   "kind": "image",
+   "width": 1200,
+   "height": 674
+  },
+  {
+   "id": "P5",
+   "title": "多人站位",
+   "group": "端游场景",
+   "path": "dnf/screens/formation.jpg",
+   "note": "地面下的圆形纹样呈椭圆，能辅助判断前后排。此图用于构图参考。",
+   "source": "steam",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "P6",
+   "title": "对话状态的场地分层",
+   "group": "端游场景",
+   "path": "dnf/screens/room.jpg",
+   "note": "进入战斗前的视距、前后景亮度与下方对话栏，按过场图看待。",
+   "source": "steam",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "O1",
+   "title": "群怪 · 斜俯视",
+   "group": "OVERKILL",
+   "path": "overkill/screens/mob-hit.jpg",
+   "note": "人物集中在中段，伤害数字向上堆叠。看底栏和左右留白。",
+   "source": "gstar",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "O2",
+   "title": "护罩 · 圆形投影",
+   "group": "OVERKILL",
+   "path": "overkill/screens/dome.jpg",
+   "note": "半透明弧顶与地面接触圈的外形不同。优先辨认脚下的边界。",
+   "source": "gstar",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "O3",
+   "title": "巨型敌人 · 贴身",
+   "group": "OVERKILL",
+   "path": "overkill/screens/boss-close.jpg",
+   "note": "玩家站在大体型敌人的前方，脚下蓝圈、头顶血条和左侧连击分区显示。",
+   "source": "gstar",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "O4",
+   "title": "巨型敌人 · 拉开",
+   "group": "OVERKILL",
+   "path": "overkill/screens/boss-gap.jpg",
+   "note": "双方沿画面对角分开，近侧和远侧的火光把可用地面框在中部。",
+   "source": "gstar",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "O5",
+   "title": "过场 · 对话镜头",
+   "group": "OVERKILL",
+   "path": "overkill/screens/dialogue.jpg",
+   "note": "近距离低视点突出角色和远景。与可操作镜头分开比较。",
+   "source": "gstar",
+   "kind": "image",
+   "width": 1920,
+   "height": 1080
+  },
+  {
+   "id": "T1",
+   "title": "B 站 · 时间轴预览图",
+   "group": "OVERKILL",
+   "path": "overkill/BV11vjZzaEU6-preview.jpg",
+   "note": "原站进度条缩略图合集。仅前 29 格有内容，每格 480 × 270。请在图册按时间查看。",
+   "source": "bili",
+   "kind": "image",
+   "width": 4800,
+   "height": 2700
+  }
+ ]
+};
+const by=id=>document.getElementById(id), el=tag=>document.createElement(tag);
+const list=data.assets, get=id=>list.find(a=>a.id===id), player=by('player'), still=by('still'), tile=by('tile');
+const groups=['全部',...new Set(list.map(x=>x.group))], variants=[['S02','S12','S13'],['S07','S14','S15'],['F02','F03'],['F04','F05','F06'],['F10','F11','P1','O2'],['F12','F13'],['P2','O1'],['O3','O4','K4'],['K1','K2','K3'],['O5','P6']];
+let active=get(location.hash.slice(1))||get('S02'),group='全部',pending,objectUrl;
+async function loadClip(a){
+  // Direct file playback works offline. A blob also supports seeking on simple HTTP servers without Range.
+  if(location.protocol==='file:'){player.src=a.path;return}
+  const controller=new AbortController();
+  pending=controller;
+  try{
+    const response=await fetch(a.path,{signal:controller.signal});
+    if(!response.ok)throw Error(response.status);
+    const blob=await response.blob();
+    if(controller.signal.aborted)return;
+    objectUrl=URL.createObjectURL(blob);
+    player.src=objectUrl;
+  }catch(e){if(!controller.signal.aborted)player.src=a.path}
+}
+function renderMenu(scroll){
+  for(const b of by('filters').querySelectorAll('button')) b.setAttribute('aria-pressed',b.textContent===group);
+  const q=by('find').value.trim().toLowerCase(), pane=by('items');
+  pane.replaceChildren();
+  for(const a of list){
+    if(group!=='全部' && a.group!==group || ![a.id,a.title,a.group,a.note].join(' ').toLowerCase().includes(q)) continue;
+    const b=el('button'),i=el('span'),n=el('span'),d=el('small');
+    i.className='code';i.textContent=a.id;n.textContent=a.title;d.textContent=a.kind==='video'?a.seconds.toFixed(1)+'s':a.kind==='animation'?'动图':'图片';
+    b.className='item';b.setAttribute('aria-current',active===a);b.append(i,n,d);b.onclick=()=>openAsset(a);pane.append(b);
+  }
+  if(!pane.children.length)pane.textContent='没有匹配项，请更换关键词。';
+  const selected=pane.querySelector('[aria-current=true]');
+  if(scroll&&selected)pane.scrollTop=selected.offsetTop-pane.offsetTop-Math.max(0,(pane.clientHeight-selected.offsetHeight)/2);
+}
+function paint(e,i){
+  e.style.backgroundImage='url("'+get('T1').path+'")';
+  e.style.backgroundPosition=(i%10*100/9)+'% '+(Math.floor(i/10)*100/9)+'%';
+}
+function openAsset(a,scroll=false){
+  active=a; const vid=a.kind==='video',timeline=a.id==='T1';
+  pending?.abort();
+  if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
+  player.pause();player.onloadedmetadata=null;player.onerror=null;player.removeAttribute('src');player.load();
+  player.hidden=by('controls').hidden=!vid;by('err').hidden=true;tile.hidden=!timeline;still.hidden=vid||timeline;
+  if(vid){
+    player.onloadedmetadata=()=>{if(active===a){player.playbackRate=+by('speed').value;player.currentTime=a.cue;stamp()}};
+    player.onerror=()=>{if(active===a){by('err').hidden=false;player.hidden=true}};
+    by('cue').textContent='观察点 '+a.cue.toFixed(2)+'s';
+    loadClip(a);
+  }else if(timeline)paint(tile,16);
+  else{still.alt=a.title;still.className=a.width<=245?'small':'';still.src=a.path}
+  by('caption').textContent=a.id+'　'+a.title;
+  by('meta').textContent=timeline?'29 格 · 5 秒间隔':a.width+' × '+a.height+(vid?'　'+Number(a.fps.toFixed(2))+' fps':a.kind==='animation'?'　'+a.frames+' 帧':'');
+  by('note').textContent=timeline?'这里展示的是 01:20 附近的一格。下方时间轴可浏览全部有效预览。':a.note;
+  const ref=data.sources[a.source];by('source').href=ref.page;by('source').textContent=ref.name+' ↗';by('original').href=a.path;
+  const others=by('related');others.replaceChildren();
+  for(const id of variants.find(v=>v.includes(a.id))||[]){
+    if(id===a.id)continue;
+    if(!others.children.length)others.textContent='对照查看';
+    const b=el('button');b.textContent=id+' '+get(id).title;b.onclick=()=>{group='全部';by('find').value='';openAsset(get(id),true)};others.append(b);
+  }
+  renderMenu(scroll);
+}
+function stamp(){if(active.kind==='video')by('stamp').textContent=player.currentTime.toFixed(3)+' / '+active.seconds.toFixed(3)+' s'}
+function seek(t){if(!Number.isFinite(player.duration))return;player.pause();player.currentTime=Math.min(Math.max(0,t),(active.frames-.5)/active.fps);stamp()}
+for(const g of groups){
+  const b=el('button');b.textContent=g;b.onclick=()=>{group=g;by('find').value='';const a=g==='全部'?active:list.find(x=>x.group===g);openAsset(a,true)};
+  by('filters').insertBefore(b,by('find'));
+}
+by('find').oninput=()=>renderMenu(false);
+by('speed').onchange=e=>player.playbackRate=+e.target.value;
+by('loop').onchange=e=>player.loop=e.target.checked;
+by('back').onclick=()=>seek((Math.floor(player.currentTime*active.fps+1e-5)-.5)/active.fps);
+by('forward').onclick=()=>seek((Math.floor(player.currentTime*active.fps+1e-5)+1.5)/active.fps);
+by('cue').onclick=()=>seek(active.cue);by('begin').onclick=()=>seek(0);
+player.ontimeupdate=player.onseeked=stamp;
+const source=data.sources.bili.page;by('online').href=source;
+data.timeline.moments.forEach(({at,title},i)=>{
+  const a=el('a'),img=el('span'),t=el('time');a.href=source+'?t='+at;a.target='_blank';a.rel='noopener noreferrer';
+  img.className='thumb';paint(img,i);t.textContent=[Math.floor(at/60),at%60].map(x=>String(x).padStart(2,'0')).join(':');
+  img.append(t);a.append(img,title);by('strip').append(a);
+});
+openAsset(active,true);
+</script>
+</body></html>
