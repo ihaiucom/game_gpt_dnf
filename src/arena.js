@@ -81,9 +81,9 @@ function meadow(root, random) {
     for (let i = 0; i < 670; i++) {
       const x = side * (2.6 + random() * 7.8);
       const z = -5.74 + random() * 0.96;
-      const density = clamp((Math.abs(x) - 2.6) * 0.53);
+      const density = clamp((Math.abs(x) - 2.6) * 0.41) * clamp((10.4 - Math.abs(x)) * 0.67);
       const tall =
-        (0.12 + 0.98 * random() ** 1.55) * density * (0.83 + 0.26 * sin(x * 4.2) + 0.15 * sin(z * 25 + x));
+        (0.08 + 0.66 * random() ** 1.55) * density * (0.78 + 0.3 * sin(x * 4.2) + 0.15 * sin(z * 25 + x));
       const w = 0.012 + random() * 0.031;
       const bend = (random() - 0.5) * 0.9;
       const first = points.length / 3;
@@ -368,7 +368,13 @@ export class Arena {
       this.motion.push(meadow(root, random));
       for (const side of [-1, 1]) {
         const x = side < 0 ? -7.18 : 5.69;
-        metalwork(root, ({ add, drum, gem }) => {
+        // Scale the complete assembly about its foot, keeping the flutter and
+        // lantern swing attached while clearing the crest of the distant hills.
+        const post = new T.Group();
+        post.scale.setScalar(0.78);
+        post.position.set(x, 0, -5.39).multiplyScalar(1 - post.scale.x);
+        root.add(post);
+        metalwork(post, ({ add, drum, gem }) => {
           for (const [y, top, base, h, c] of [
             [0.097, 0.36, 0.47, 0.19, iron],
             [0.21, 0.27, 0.32, 0.08, brass],
@@ -381,7 +387,7 @@ export class Arena {
           gem(brass, x, 3.44, -5.39, 0.131, 0.27, 0.12);
           add(new T.BoxGeometry(0.98, 0.057, 0.078), brass, x - 0.26 * side, 2.29, -5.39);
         });
-        this.motion.push(pennant(root, x, side), lantern(root, soft, x - 0.62 * side));
+        this.motion.push(pennant(post, x, side), lantern(post, soft, x - 0.62 * side));
       }
     } else if (n === 1) {
       for (const s of [-1, 1]) {

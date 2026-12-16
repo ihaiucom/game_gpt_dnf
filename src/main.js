@@ -755,7 +755,7 @@ export async function boot(art, sounds, rigs) {
   await Promise.all([world.init([art.court, art.crypt, art.forge]), rigs]);
   ready = true;
   resize();
-  $('gpu').textContent = world.backend + '　/　1.5.0';
+  $('gpu').textContent = world.backend + '　/　1.5.3';
   $('start').textContent = '开始征战';
   $('models').disabled = $('start').disabled = $('train').disabled = false;
   requestAnimationFrame(loop);

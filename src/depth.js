@@ -1,62 +1,111 @@
 import * as T from 'three/webgpu';
 const { sin, cos } = Math;
 
-// Project the upper painting onto a distant plane. Only the walkable surface
-// follows the floor. Blend the last sliver of paving over the horizon.
-export function projectStage(cam, d, floor, horizon) {
+// Use native top-to-bottom image rows on both backends. Some mobile uploads
+// ignore flipY. Convert the regular Three.js UVs in the texture matrix instead.
+export function stageTexture(map) {
+  map.flipY = false;
+  map.repeat.y = -1;
+  map.offset.y = 1;
+  map.updateMatrix();
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+// The original stage is one folded painting. At 37% of its height the wall
+// meets the floor. Both faces use the very same row of positions and UVs.
+const fold = 0.37;
+const columns = [-0.16, ...Array.from({ length: 33 }, (_, i) => i / 32), 1.16];
+const rows = [-0.09, 0, ...Array.from({ length: 57 }, (_, i) => fold + (i * (1.13 - fold)) / 56)];
+const artAspect = 1672 / 941;
+
+// The courtyard sun occupies x = 0.31..0.79 and y = 0.49..0.75 in the
+// painting. Keep a uniform scale across the entire emblem, then fit the
+// surrounding paving to the screen without showing the foreground leaves.
+function courtFloor(x, v, aspect) {
+  const scale = 1.125;
+  const near = Math.max(0, v - 0.67);
+  const row =
+    scale * v -
+    (scale - 1) * fold * (1 - T.MathUtils.smoothstep(v, fold, 0.43)) -
+    (0.74 * near * near) / (near + 0.035);
+  const width = (scale * aspect) / artAspect;
+  const inset = 0.1 * T.MathUtils.smoothstep(row, 0.57, 0.7) + 0.07 * T.MathUtils.smoothstep(row, 0.77, 0.92);
+  const dx = Math.abs(x) * width;
+  const center = 0.55;
+  const edge = (x > 0 ? 1 - center : center) - inset;
+  const outside = Math.max(0, dx - 0.25) / (0.5 * width - 0.25);
+  const offset = Math.min(0.25, dx) + outside * (edge - 0.25);
+  // Below the rim spread the spare width across the whole pavement again.
+  const rim = center + Math.sign(x) * offset;
+  const paving = 0.5 + x * (1 - 2 * inset);
+  return [T.MathUtils.lerp(rim, paving, T.MathUtils.smoothstep(row, 0.75, 0.91)), Math.min(0.92, row)];
+}
+
+export function mapStage(surface, aspect, stage) {
+  const uv = surface.geometry.attributes.uv;
+  if (!uv) return; // The first resize supplies the grid.
+  const fit = T.MathUtils.clamp(aspect / artAspect, 0.8, 1.22);
+  let i = 0;
+  for (const v of rows) {
+    const bottom = Math.max(0, v - 0.706);
+    const bend = Math.min(bottom, 0.05);
+    const row = Math.min(0.818, v - 0.68 * (bottom - bend + 10 * bend * bend));
+    const inset = 0.24 * T.MathUtils.smoothstep(v, 0.42, 0.78);
+    for (const u of columns) {
+      const x = (u < 0 ? -u : u > 1 ? 2 - u : u) - 0.5;
+      const offset = x * (1 + (fit - 1) * (1 - 4 * x * x));
+      const col = 0.5 + offset * (1 - inset * 4 * offset * offset);
+      if (stage === 0 && v > fold) {
+        const [sunX, sunY] = courtFloor(x, v, aspect);
+        uv.setXY(i++, T.MathUtils.lerp(col, sunX, T.MathUtils.smoothstep(v, fold, 0.43)), 1 - sunY);
+      } else uv.setXY(i++, col, 1 - row);
+    }
+  }
+  uv.needsUpdate = true;
+}
+
+export function projectStage(cam, surface, stage = 0) {
   const origin = cam.position;
   const ray = (u, v) => new T.Vector3(u * 2 - 1, 1 - v * 2, 0.5).unproject(cam).sub(origin);
-  const front = cam.getWorldDirection(new T.Vector3());
-  function project(mesh, rows, distant) {
-    const pos = [],
-      tex = [],
-      index = [],
-      rgba = [];
-    rows.forEach((v, j) => {
-      // Reframe the paving with a perspective crop. Keep the horizon seam
-      // registered, but never sample the painted props in the lower corners.
-      const depth = v - 0.344;
-      const scale = distant ? 1 : 1 / (1 + 0.6 * depth);
-      for (const u of [-0.105, 0, 1, 1.105]) {
-        const r = ray(u, v);
-        const distance = distant ? (d * 2.32) / r.dot(front) : -origin.y / r.y;
-        const p = r.multiplyScalar(distance).add(origin);
-        pos.push(p.x, p.y - 0.018, p.z);
-        const x = u < 0 ? -u : u > 1 ? 2 - u : u;
-        tex.push(0.5 + (x - 0.5) * scale, 1 - (0.344 + depth * scale));
-        rgba.push(1, 1, 1, distant ? 1 : Math.min(1, Math.max(0, (v - 0.344) / 0.035)));
-      }
-      if (j)
-        for (let i = 0; i < 3; i++) {
-          const k = j * 4 + i;
-          index.push(k - 4, k, k - 3, k - 3, k, k + 1);
-        }
-    });
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(tex, 2));
-    if (!distant) geo.setAttribute('color', new T.Float32BufferAttribute(rgba, 4));
-    geo.setIndex(index);
-    mesh.geometry.dispose();
-    mesh.geometry = geo;
-  }
-  project(horizon, [-0.09, 0.55], true);
-  project(
-    floor,
-    Array.from({ length: 49 }, (_, i) => 0.344 + (i * 0.656) / 48),
-    false,
-  );
+  const edge = ray(0.5, fold);
+  const wallZ = origin.z - (origin.y * edge.z) / edge.y;
+  const pos = [],
+    index = [];
+  rows.forEach((v, j) => {
+    for (const u of columns) {
+      const r = ray(u, v);
+      const distance = v < fold ? (wallZ - origin.z) / r.z : -origin.y / r.y;
+      const p = r.multiplyScalar(distance).add(origin);
+      pos.push(p.x, p.y - 0.018, p.z);
+    }
+    if (j === 0) return;
+    for (let i = 0; i < columns.length - 1; i++) {
+      const k = j * columns.length + i;
+      const prev = k - columns.length;
+      index.push(prev, k, prev + 1, prev + 1, k, k + 1);
+    }
+  });
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(rows.length * columns.length * 2), 2));
+  geo.setIndex(index);
+  surface.geometry.dispose();
+  surface.geometry = geo;
+  mapStage(surface, cam.aspect, stage);
 }
+
 export function scenery(scene) {
-  const horizon = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ side: T.DoubleSide }));
-  const floor = new T.Mesh(
+  // The painted wall is a backdrop. Render it first without hiding the distant
+  // flock, lanterns or other real geometry behind the bend in the painting.
+  const surface = new T.Mesh(
     new T.BufferGeometry(),
-    new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true, transparent: true }),
+    new T.MeshBasicMaterial({ side: T.DoubleSide, depthWrite: false }),
   );
-  floor.material.forceSinglePass = true;
-  floor.renderOrder = -10;
-  scene.add(floor, horizon);
-  return { horizon, floor };
+  surface.renderOrder = -10;
+  scene.add(surface);
+  return surface;
 }
 
 // A small distant flock glides across the open valley, behind the flags.

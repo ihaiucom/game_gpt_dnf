@@ -7,7 +7,7 @@ import { Arena } from './arena.js';
 import { shadowFloor } from './shadows.js';
 import { silhouette } from './regalia.js';
 import { groundMaps, locator, warning } from './ground.js';
-import { scenery, projectStage, valley } from './depth.js';
+import { scenery, projectStage, mapStage, stageTexture, valley } from './depth.js';
 
 const quad = new T.PlaneGeometry(2, 2);
 const ink = new T.Color();
@@ -80,9 +80,7 @@ export class World {
     this.flare = new T.PointLight(0x57caff, 0, 6);
     this.scene.add(this.haze, this.light, this.back, this.flare);
     this.scene.background = new T.Color(0x14151a);
-    const layers = scenery(this.scene);
-    this.surfaces = layers.floor;
-    this.horizon = layers.horizon;
+    this.backdrop = scenery(this.scene);
     this.flock = valley(this.scene);
     this.mapsFX = groundMaps();
     this.jolt = 0;
@@ -117,15 +115,12 @@ export class World {
       ),
       this.gpu.init(),
     ]);
-    for (const m of maps) {
-      m.colorSpace = T.SRGBColorSpace;
-      m.anisotropy = 4;
-    }
-    this.maps = maps;
+    this.maps = maps.map(stageTexture);
     this.stage(0);
     this.backend = this.gpu.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   }
   stage(n) {
+    if (n !== this.n) mapStage(this.backdrop, this.cam.aspect, n);
     this.n = n;
     this.arena?.root.removeFromParent();
     let arena = this.arenas[n];
@@ -135,8 +130,8 @@ export class World {
     } else this.arenas[n] = arena = new Arena(this.scene, n, this.soft);
     this.arena = arena;
     this.depthFocus = 0;
-    // All three maps have identical shader layouts, only the bound texture changes.
-    this.horizon.material.map = this.surfaces.material.map = this.maps[n];
+    // All three maps share the same material and geometry.
+    this.backdrop.material.map = this.maps[n];
     this.light.color.set([0xffe6cc, 0xd4edff, 0xffdfd6][n]);
     this.back.color.set([0xffe9ae, 0x70f7ff, 0xff8955][n]);
     this.clear();
@@ -147,8 +142,7 @@ export class World {
     this.kick = 0;
     this.axis = 1;
     this.pitch = 0;
-    this.surfaces.material.color.setScalar([0.81, 0.83, 0.79][n]);
-    this.horizon.material.color.copy(this.surfaces.material.color).multiplyScalar(0.92);
+    this.backdrop.material.color.setScalar(1);
   }
   clear() {
     this.lastPose = -1;
@@ -230,8 +224,10 @@ export class World {
     this.gpu.setSize(Math.round(w * quality), Math.round(h * quality), false);
     this.cam.aspect = w / h;
     this.dist = 29.7 * Math.max(1, 1.77 / this.cam.aspect);
-    this.camera(0, 0, 1 / 1.09);
-    projectStage(this.cam, this.dist, this.surfaces, this.horizon);
+    // Compensate for the closer combat camera when projecting the painting.
+    // The original 9% framing margin is independent of the actors' scale.
+    this.camera(0, 0, 1.12 / 1.09);
+    projectStage(this.cam, this.backdrop, this.n);
     this.camera();
   }
   screen(x, y, z) {
@@ -311,7 +307,7 @@ export class World {
     this.landing *= Math.exp(-dt * 22);
     this.zoom *= Math.exp(-dt * 4.5);
     this.flare.intensity *= Math.exp(-dt * 19);
-    const targetX = clamp(h.x * 0.285 + h.face * 0.18 + h.travelX * 0.041, -1.55, 1.55);
+    const targetX = clamp(h.x * 0.15 + h.face * 0.12 + h.travelX * 0.031, -1.14, 1.14);
     this.depthFocus += (-h.z * 0.092 + h.y * 0.203 - this.depthFocus) * (1 - Math.exp(-dt * 4.2));
     this.focus += (targetX - this.focus) * (1 - Math.exp(-dt * 6));
     const shake = this.shake * this.jolt;
@@ -380,12 +376,7 @@ export class World {
     }
     this.arena.draw(game, dt);
     if (this.n === 2) {
-      this.surfaces.material.color.setRGB(
-        0.79 + 0.17 * this.arena.rage,
-        0.79 - 0.41 * this.arena.rage,
-        0.79 - 0.28 * this.arena.rage,
-      );
-      this.horizon.material.color.copy(this.surfaces.material.color).multiplyScalar(0.92);
+      this.backdrop.material.color.setRGB(1, 1 - 0.62 * this.arena.rage, 1 - 0.49 * this.arena.rage);
       this.back.intensity = 3.2 + this.arena.rage * 2.17 + 0.35 * Math.sin(t * 8);
     } else this.back.intensity = 3.2;
     this.spells.draw(game, dt);

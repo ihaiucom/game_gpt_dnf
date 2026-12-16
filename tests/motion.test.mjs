@@ -4,7 +4,7 @@ import * as T from 'three/webgpu';
 import { Battle } from '../src/combat.js';
 import { animate, createActor } from '../src/actors.js';
 import { warning, locator } from '../src/ground.js';
-import { scenery, projectStage } from '../src/depth.js';
+import { mapStage, scenery, stageTexture } from '../src/depth.js';
 import { World } from '../src/scene.js';
 
 const dt = 1 / 120;
@@ -188,30 +188,154 @@ test('小步保持前向持剑，持续奔跑再收剑，手腕和剑尖保留�
   }
 });
 
-test('战场与远景保持视差，地面避开原画下角的遮挡物', () => {
+function stageView(width, height) {
   const scene = new T.Scene();
-  const { floor, horizon } = scenery(scene);
-  const cam = new T.PerspectiveCamera(19.8, 16 / 9, 0.1, 160);
-  const d = 29.7;
-  function frame(cx) {
-    World.prototype.camera.call({ cam, dist: d }, cx, 0, 1 / 1.09);
+  const world = Object.assign(Object.create(World.prototype), {
+    gpu: { setSize() {} },
+    cam: new T.PerspectiveCamera(19.8, 1, 0.1, 160),
+    backdrop: scenery(scene),
+  });
+  world.resize(width, height);
+  const ray = new T.Raycaster();
+  function sample(x, y) {
+    ray.setFromCamera(new T.Vector2(2 * x - 1, 1 - 2 * y), world.cam);
+    const hits = ray.intersectObject(world.backdrop, false);
+    assert.ok(hits.length, `Missing stage at ${x}, ${y} on ${width} × ${height}`);
+    // A ray through a shared triangle edge may hit both faces at the same point.
+    assert.ok(hits.every((hit) => hit.distance - hits[0].distance < 1e-5));
+    return hits[0].uv;
   }
-  frame(0);
-  projectStage(cam, d, floor, horizon);
-  assert.equal(scene.children.length, 2);
-  const uv = floor.geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) {
-    if (uv.getY(i) < 0.3) assert.ok(uv.getX(i) > 0.09 && uv.getX(i) < 0.91);
-    assert.ok(uv.getY(i) > 0.18);
+  return { world, scene, sample };
+}
+
+const sizes = [
+  [1704, 1208],
+  [1200, 592],
+  [844, 390],
+  [960, 400],
+  [1280, 720],
+  [1024, 750],
+];
+
+test('整幅场景使用单张不透明网格，地面避开原画下角的遮挡物', () => {
+  const { world, scene } = stageView(1280, 720);
+  assert.equal(scene.children.length, 1);
+  assert.equal(world.backdrop.material.transparent, false);
+  const { uv, color } = world.backdrop.geometry.attributes;
+  assert.equal(color, undefined);
+  for (const stage of [0, 1, 2]) {
+    mapStage(world.backdrop, world.cam.aspect, stage);
+    for (let i = 0; i < uv.count; i++) {
+      const x = uv.getX(i),
+        y = uv.getY(i);
+      if (y < 0.3) assert.ok(x > 0.09 && x < 0.91);
+      if (stage !== 0) assert.ok(y > 0.18);
+      // Only the first painting has clear paving between the two banks of leaves.
+      if (stage === 0 && y < 0.18) {
+        assert.ok(y >= 0.079 && x > 0.116 && x < 0.884);
+        if (y < 0.12) assert.ok(x > 0.15 && x < 0.85);
+      }
+    }
   }
-  const pts = [new T.Vector3(), new T.Vector3().fromBufferAttribute(horizon.geometry.attributes.position, 1)];
-  const x = pts.map((p) => p.clone().project(cam).x);
-  frame(1);
-  const delta = pts.map((p, i) => x[i] - p.clone().project(cam).x);
-  assert.ok(delta[0] > delta[1] * 2 && delta[1] > 0);
-  assert.ok(floor.geometry.attributes.color.getW(0) === 0);
-  for (const mesh of [floor, horizon]) {
-    mesh.geometry.dispose();
-    mesh.material.dispose();
+});
+
+test('场景按原始图片行序上传，天空、地平线和地面纹章从上到下排列', () => {
+  const map = stageTexture(new T.Texture());
+  assert.equal(map.flipY, false);
+  for (const [w, h] of sizes) {
+    const { world, sample } = stageView(w, h);
+    world.camera(0, 0, 1.152);
+    const row = (y) => sample(0.5, y).applyMatrix3(map.matrix).y;
+    const original = world.backdrop.geometry.attributes.uv.array.slice();
+    for (const stage of [0, 1, 2, 0]) {
+      mapStage(world.backdrop, world.cam.aspect, stage);
+      assert.ok(row(0.03) < 0.1);
+      assert.ok(Math.abs(row(0.38) - (stage === 0 ? 0.41 : 0.39)) < 0.01);
+      assert.ok(Math.abs(row(0.61) - (stage === 0 ? 0.67 : 0.6)) < 0.02);
+      assert.ok(row(0.98) > 0.76);
+      assert.ok(row(0.98) - row(0.88) > 0.028);
+    }
+    assert.deepEqual(world.backdrop.geometry.attributes.uv.array, original);
+  }
+});
+
+test('落日回廊太阳外圈居中，宽屏和窄屏都保留原画比例和上下弧线', () => {
+  // Locate the painted outer rim by intersecting the projected mesh, using the
+  // original image coordinates instead of the new UV remapping formula.
+  function locate(sample, target) {
+    let low = 0,
+      high = 1;
+    for (let i = 0; i < 13; i++) {
+      const mid = (low + high) / 2;
+      if (sample(mid) < target) low = mid;
+      else high = mid;
+    }
+    return (low + high) / 2;
+  }
+  for (const [w, h] of sizes) {
+    const { world, sample } = stageView(w, h);
+    world.camera(0, 0, 1.152);
+    const row = (y) => 1 - sample(0.5, y).y;
+    const top = locate(row, 0.49),
+      center = locate(row, 0.62),
+      bottom = locate(row, 0.75);
+    const col = (x) => sample(x, center).x;
+    const left = locate(col, 0.31),
+      right = locate(col, 0.79);
+    assert.ok(Math.abs((left + right) / 2 - 0.5) < 0.005);
+    assert.ok(center > 0.54 && center < 0.57 && bottom < 0.7);
+    assert.ok(Math.abs((top + bottom) / 2 - center) < 0.002);
+    const ratio = ((right - left) * w) / ((bottom - top) * h);
+    const paintedRatio = (0.48 * 1672) / (0.26 * 941);
+    assert.ok(Math.abs(ratio / paintedRatio - 1) < 0.02);
+  }
+});
+
+test('镜头平移和升降时，墙脚两侧始终采样原画的相邻像素，没有重叠或跳行', () => {
+  for (const [w, h] of sizes) {
+    const { world, sample } = stageView(w, h);
+    const { position, uv } = world.backdrop.geometry.attributes;
+    let edge = -1;
+    for (let i = 0; i < uv.count; i++) {
+      if (Math.abs(uv.getY(i) - 0.63) < 1e-6) {
+        edge = i;
+        break;
+      }
+    }
+    assert.ok(edge >= 0);
+    const wallFoot = new T.Vector3().fromBufferAttribute(position, edge);
+    for (const x of [-1.52, 0, 1.52]) {
+      for (const y of [-0.53, 0, 0.88]) {
+        for (const zoom of [1.042, 1.152, 1.27]) {
+          world.camera(x, y, zoom);
+          const line = (1 - wallFoot.clone().project(world.cam).y) / 2;
+          for (const u of [0.03, 0.25, 0.5, 0.75, 0.97]) {
+            const above = sample(u, line - 0.0001);
+            const below = sample(u, line + 0.0001);
+            assert.ok(above.y > 0.63 && below.y < 0.63);
+            assert.ok((above.y - below.y) * 941 < 1);
+            assert.ok(Math.abs(above.x - below.x) * 1672 < 1);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('手机宽屏与窄屏在边界、跳跃、震屏和拉近镜头时，场景覆盖四角', () => {
+  for (const [w, h] of sizes) {
+    const { world, sample } = stageView(w, h);
+    for (const x of [-1.52, 1.52]) {
+      for (const y of [-0.53, 0.88]) {
+        for (const zoom of [1.042, 1.27]) {
+          world.camera(x, y, zoom);
+          for (const u of [0, 1]) {
+            sample(u, 0);
+            sample(u, 0.46);
+            sample(u, 1);
+          }
+        }
+      }
+    }
   }
 });
